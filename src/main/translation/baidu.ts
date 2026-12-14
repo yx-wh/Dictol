@@ -13,6 +13,12 @@ const languageCodes = {
   ko: 'kor',
   fr: 'fra',
   de: 'de',
+  ru: 'ru',
+  es: 'spa',
+  pt: 'pt',
+  it: 'it',
+  ar: 'ara',
+  hi: 'hi',
   auto: 'auto'
 } as const
 

@@ -10,6 +10,12 @@ const LANGUAGE_CODES = {
   ko: 'ko',
   fr: 'fr',
   de: 'de',
+  ru: 'ru',
+  es: 'es',
+  pt: 'pt',
+  it: 'it',
+  ar: 'ar',
+  hi: 'hi',
   auto: 'auto-detect'
 } as const
 

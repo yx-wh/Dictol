@@ -1,20 +1,11 @@
 import { useState } from 'react'
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { SystemVoiceSettings } from './SystemVoiceSettings'
 
 import { SettingsList, SettingsRow, SettingsSection } from '@/components/settings/SettingsSection'
 import { TtsPlaybackButton } from '@/components/TtsPlaybackButton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList
-} from '@/components/ui/command'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Dialog,
   DialogContent,
@@ -25,8 +16,6 @@ import {
 import {
   useSaveTtsConfig,
   useSaveTtsSettings,
-  useSaveTtsVoice,
-  useSystemTtsVoices,
   useTtsConfig,
   useTtsCredentialsStatus
 } from '@/hooks/use-tts-config'
@@ -43,24 +32,14 @@ const labels: Record<TtsEngineId, string> = {
 export function TtsSettingsPage(): React.JSX.Element {
   const configQuery = useTtsConfig()
   const credentialsQuery = useTtsCredentialsStatus()
-  const voiceQuery = useSystemTtsVoices()
   const saveConfig = useSaveTtsConfig()
   const saveSettings = useSaveTtsSettings()
-  const saveVoice = useSaveTtsVoice()
   const config = configQuery.data
-  const isSaving = saveConfig.isPending || saveSettings.isPending || saveVoice.isPending
-  const voices = voiceQuery.data ?? []
-  const [voicePickerOpen, setVoicePickerOpen] = useState(false)
+  const isSaving = saveConfig.isPending || saveSettings.isPending
   const [dialogOpen, setDialogOpen] = useState(false)
   const [draft, setDraft] = useState<TtsConfig | null>(null)
   const [apiKey, setApiKey] = useState('')
 
-  const selectedVoice = voices.find((voice) => voice.uri === config?.systemVoiceUri)
-  const selectedVoiceLabel = selectedVoice
-    ? `${selectedVoice.name} · ${selectedVoice.lang}`
-    : config?.systemVoiceUri
-      ? '已保存的音色不可用'
-      : '系统默认'
   const provider = config?.engine === 'system' ? null : config?.engine
   const hasKey = provider ? credentialsQuery.data?.[provider] : false
   let configured = false
@@ -79,11 +58,7 @@ export function TtsSettingsPage(): React.JSX.Element {
       break
   }
   const error =
-    configQuery.error?.message ??
-    saveConfig.error?.message ??
-    saveVoice.error?.message ??
-    credentialsQuery.error?.message ??
-    voiceQuery.error?.message
+    configQuery.error?.message ?? saveConfig.error?.message ?? credentialsQuery.error?.message
 
   const openDialog = (): void => {
     if (!config) return
@@ -158,75 +133,7 @@ export function TtsSettingsPage(): React.JSX.Element {
         </SettingsList>
 
         {config?.engine === 'system' && (
-          <SettingsList>
-            <SettingsRow label="系统音色" description="朗读词条中的选中文本和划词结果">
-              <Popover open={voicePickerOpen} onOpenChange={setVoicePickerOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    aria-expanded={voicePickerOpen}
-                    aria-label="系统音色"
-                    className="w-56 max-w-[60vw] min-w-20 justify-between border border-input bg-background font-normal shadow-xs hover:bg-background"
-                    disabled={isSaving}
-                    role="combobox"
-                    variant="outline"
-                  >
-                    <span className="truncate">{selectedVoiceLabel}</span>
-                    <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="start"
-                  className="w-[var(--radix-popover-trigger-width)] p-0"
-                >
-                  <Command>
-                    <CommandInput placeholder="搜索音色..." />
-                    <CommandList className="max-h-[min(18rem,50vh)]">
-                      <CommandEmpty>没有找到匹配的音色。</CommandEmpty>
-                      <CommandGroup>
-                        <CommandItem
-                          disabled={isSaving}
-                          value="自动选择 系统默认"
-                          onSelect={() =>
-                            saveVoice.mutate(null, { onSuccess: () => setVoicePickerOpen(false) })
-                          }
-                        >
-                          <Check
-                            className={
-                              config.systemVoiceUri ? 'size-4 opacity-0' : 'size-4 opacity-100'
-                            }
-                          />
-                          <span>系统默认</span>
-                        </CommandItem>
-                        {voices.map((voice) => (
-                          <CommandItem
-                            disabled={isSaving}
-                            key={voice.uri}
-                            value={`${voice.name} ${voice.lang} ${voice.uri}`}
-                            onSelect={() =>
-                              saveVoice.mutate(voice.uri, {
-                                onSuccess: () => setVoicePickerOpen(false)
-                              })
-                            }
-                          >
-                            <Check
-                              className={
-                                config.systemVoiceUri === voice.uri
-                                  ? 'size-4 opacity-100'
-                                  : 'size-4 opacity-0'
-                              }
-                            />
-                            <span className="truncate">
-                              {voice.name} · {voice.lang}
-                            </span>
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-            </SettingsRow>
-          </SettingsList>
+          <SystemVoiceSettings config={config} disabled={isSaving} save={saveConfig.mutate} />
         )}
 
         {provider && (
@@ -245,9 +152,6 @@ export function TtsSettingsPage(): React.JSX.Element {
           </SettingsList>
         )}
 
-        {config?.engine === 'system' && voiceQuery.isSuccess && voices.length === 0 && (
-          <p className="mt-3 text-xs text-muted-foreground">未检测到可用的本机语音。</p>
-        )}
         {error && (
           <p className="mt-3 text-xs text-destructive" role="alert">
             {error}

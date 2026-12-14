@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import Foundation
 import NaturalLanguage
@@ -161,11 +162,60 @@ private func translateInstalled(
 }
 #endif
 
+private final class SpeechPlayer: NSObject, AVSpeechSynthesizerDelegate {
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        exit(0)
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        exit(1)
+    }
+
+    func play(_ data: Data) throws {
+        struct Request: Decodable {
+            let text: String
+            let uri: String
+        }
+        let request = try JSONDecoder().decode(Request.self, from: data)
+        guard let voice = AVSpeechSynthesisVoice(identifier: request.uri) else { exit(2) }
+        let utterance = AVSpeechUtterance(string: request.text)
+        utterance.voice = voice
+        let synthesizer = AVSpeechSynthesizer()
+        synthesizer.delegate = self
+        synthesizer.speak(utterance)
+        withExtendedLifetime((self, synthesizer)) { RunLoop.main.run() }
+    }
+}
+
+private func listVoices() throws {
+    var defaults = [String: String]()
+    let voices = AVSpeechSynthesisVoice.speechVoices().map { voice -> [String: Any] in
+        if defaults[voice.language] == nil {
+            defaults[voice.language] = AVSpeechSynthesisVoice(language: voice.language)?.identifier
+        }
+        return ["uri": voice.identifier, "lang": voice.language, "name": voice.name,
+                "quality": voice.quality.rawValue, "native": true,
+                "novelty": voice.voiceTraits.contains(.isNoveltyVoice),
+                "isDefault": defaults[voice.language] == voice.identifier]
+    }
+    FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: voices))
+}
+
 @main
 private struct Program {
     static func main() {
         do {
+            if CommandLine.arguments.contains("--voices") {
+                try listVoices()
+                return
+            }
             let data = FileHandle.standardInput.readDataToEndOfFile()
+            if CommandLine.arguments.contains("--speak") {
+                let player = SpeechPlayer()
+                do { try player.play(data) } catch { exit(1) }
+                return
+            }
             let input = try JSONDecoder().decode(TranslationInput.self, from: data)
             let resolvedSource = input.sourceLanguage == "auto"
                 ? detectFallbackSourceLanguage(input.text, excluding: input.targetLanguage)

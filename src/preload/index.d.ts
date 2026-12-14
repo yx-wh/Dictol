@@ -486,7 +486,14 @@ declare global {
         saveConfig: (config: TtsConfig) => Promise<TtsConfig | null>
         saveSettings: (request: TtsSaveSettingsRequest) => Promise<TtsConfig | null>
         getCredentialsStatus: () => Promise<TtsCredentialsStatus | null>
-        getVoices: () => TtsVoice[]
+        getVoices: () => Promise<TtsVoice[]>
+        previewVoice: (
+          uri: string,
+          text: string,
+          notify: import('../shared/tts').TtsStateListener
+        ) => () => void
+        lastMissing: () => Promise<string | null>
+        openVoiceSettings: () => Promise<void>
         onVoicesChanged: (callback: () => void) => () => void
       }
       aiLookup: {

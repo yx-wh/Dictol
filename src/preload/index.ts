@@ -3,7 +3,12 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { AppMenuAction } from '../shared/app-menu'
 import type { OcrConfig } from '../shared/ocr-settings'
 import type { SilentOcrSettingResult, SilentOcrStatus } from '../shared/ocr'
-import { createTtsPlayback, getSystemTtsVoices, onSystemTtsVoicesChanged } from './tts'
+import {
+  createTtsPlayback,
+  previewVoice,
+  getSystemTtsVoices,
+  onSystemTtsVoicesChanged
+} from './tts'
 import { getMainWindowChromeMaterial } from '../shared/window-chrome'
 import type { TtsConfig, TtsCredentialsStatus, TtsSaveSettingsRequest } from '../shared/tts'
 
@@ -564,7 +569,10 @@ const api = Object.freeze({
       ipcRenderer.invoke('tts:save-settings', request),
     getCredentialsStatus: (): Promise<TtsCredentialsStatus | null> =>
       ipcRenderer.invoke('tts:get-credentials-status'),
-    getVoices: getSystemTtsVoices,
+    previewVoice,
+    openVoiceSettings: (): Promise<void> => ipcRenderer.invoke('tts:settings'),
+    lastMissing: (): Promise<string | null> => ipcRenderer.invoke('tts:last-missing'),
+    getVoices: () => getSystemTtsVoices(true),
     onVoicesChanged: onSystemTtsVoicesChanged
   }),
   aiLookup: Object.freeze({

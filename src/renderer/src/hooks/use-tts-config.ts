@@ -34,30 +34,19 @@ export function useSystemTtsVoices(): UseQueryResult<TtsVoice[], Error> {
 
   useEffect(() => {
     const refreshVoices = (): void => {
-      queryClient.setQueryData(systemTtsVoicesQueryKey, window.dictol.tts.getVoices())
+      void queryClient.invalidateQueries({ queryKey: systemTtsVoicesQueryKey })
     }
     const unsubscribe = window.dictol.tts.onVoicesChanged(refreshVoices)
-    refreshVoices()
-    return unsubscribe
+    window.addEventListener('focus', refreshVoices)
+    return () => {
+      unsubscribe()
+      window.removeEventListener('focus', refreshVoices)
+    }
   }, [queryClient])
 
   return useQuery({
     queryKey: systemTtsVoicesQueryKey,
     queryFn: () => window.dictol.tts.getVoices()
-  })
-}
-
-export function useSaveTtsVoice(): UseMutationResult<TtsConfig, Error, string | null> {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (systemVoiceUri: string | null) => {
-      const config = queryClient.getQueryData<TtsConfig>(ttsConfigQueryKey)
-      if (!config) throw new Error('无法读取朗读设置。')
-      const saved = await window.dictol.tts.saveConfig({ ...config, systemVoiceUri })
-      if (!saved) throw new Error('保存朗读设置失败。')
-      return saved
-    },
-    onSuccess: (config) => queryClient.setQueryData(ttsConfigQueryKey, config)
   })
 }
 

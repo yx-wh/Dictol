@@ -16,7 +16,7 @@ type SystemTranslationResult = {
   errorCode?: 'language-pack-unavailable'
 }
 
-function helperPath(): string {
+export function helperPath(): string {
   const resources = app.isPackaged
     ? join(process.resourcesPath, 'app.asar.unpacked', 'resources')
     : join(app.getAppPath(), 'resources')

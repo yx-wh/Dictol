@@ -10,14 +10,15 @@ const { buildSync, transformSync } = require('esbuild')
 
 const root = path.resolve(__dirname, '../..')
 
-function load(entry, globals) {
+function load(entry, globals, external) {
   const { outputFiles } = buildSync({
     absWorkingDir: root,
     entryPoints: [entry],
     bundle: true,
     format: 'cjs',
     platform: 'node',
-    packages: 'external',
+    packages: external ? 'bundle' : 'external',
+    external,
     write: false
   })
   const module = { exports: {} }
@@ -225,21 +226,34 @@ test('only automatic system speech waits and pending speech can be canceled', as
     }
   }
   window.speechSynthesis = Object.assign(new EventTarget(), {
-    getVoices: () => [{ localService: true, lang: 'en', default: true }],
+    getVoices: () => [
+      { voiceURI: 'Ava', name: 'Ava', lang: 'en-US', localService: true, default: true }
+    ],
     speak: ({ text }) => spoken.push(text),
     cancel() {}
   })
   let engine = 'system'
   const ipcRenderer = {
-    invoke(channel, id, text) {
-      if (channel === 'tts:get-config') return Promise.resolve({ engine })
+    send() {},
+    invoke(channel, ...args) {
+      if (channel === 'tts:get-playback-config') {
+        return Promise.resolve({
+          engine,
+          systemVoiceUri: null,
+          voiceMode: 'auto',
+          voiceLanguage: '',
+          voicePreferences: {},
+          languages: ['en']
+        })
+      }
       assert.equal(channel, 'tts:synthesize')
-      spoken.push(text)
+      spoken.push(args[1])
       return deferred().promise
     }
   }
   const { createTtsPlayback } = load('src/preload/tts.ts', {
     require: (id) => (id === 'electron' ? { ipcRenderer } : require(id)),
+    process: { platform: 'win32' },
     window,
     document: new EventTarget(),
     SpeechSynthesisUtterance: window.SpeechSynthesisUtterance,
@@ -260,10 +274,12 @@ test('only automatic system speech waits and pending speech can be canceled', as
   assert.deepEqual(spoken, [])
   t.mock.timers.tick(1)
   await nextTurn()
+  await nextTurn()
   assert.deepEqual(spoken, ['new'])
 
   await auto('pending')
   playback.speak('manual', () => {})
+  await nextTurn()
   await nextTurn()
   assert.deepEqual(spoken, ['new', 'manual'])
   await auto('hidden')
@@ -274,14 +290,146 @@ test('only automatic system speech waits and pending speech can be canceled', as
 
   engine = 'elevenlabs'
   await auto('online')
+  await nextTurn()
   assert.deepEqual(spoken, ['new', 'manual', 'online'])
+})
+
+test('system TTS reads each user’s current translation preferences and available voices', async () => {
+  const english = { voiceURI: 'Ava', lang: 'en-US', localService: true, default: true }
+  const russian = { voiceURI: 'Katya', lang: 'ru-RU', localService: true }
+  const otherRussian = { voiceURI: 'Milena', lang: 'ru_RU', localService: true }
+  const bulgarian = { voiceURI: 'Daria', lang: 'bg-BG', localService: true }
+  const japanese = { voiceURI: 'Kyoko', lang: 'ja-JP', localService: true }
+  const chinese = { voiceURI: 'Ting-Ting', lang: 'zh-CN', localService: true }
+  const remote = { voiceURI: 'Cloud', lang: 'ru-RU', localService: false }
+  const synthesis = new EventTarget()
+  const installed = [english, bulgarian, russian, otherRussian, japanese, chinese, remote]
+  synthesis.getVoices = () => installed
+  const spoken = []
+  synthesis.speak = (utterance) => {
+    spoken.push(utterance)
+  }
+  class SpeechSynthesisUtterance {
+    constructor(text) {
+      this.text = text
+    }
+  }
+  const tts = { engine: 'system', systemVoiceUri: chinese.voiceURI }
+  const translation = { targetLanguage: 'zh', secondaryTargetLanguage: 'en' }
+  const handlers = new Map()
+  const sender = { id: 1 }
+  const electron = {
+    app: { getPath: tmpdir, getAppPath: () => root },
+    ipcMain: { handle: (name, fn) => handlers.set(name, fn), on() {} },
+    ipcRenderer: {
+      send() {},
+      invoke: async (name, ...args) => handlers.get(name)({ sender }, ...args)
+    }
+  }
+  const requireMock = (id) => (id === 'electron' ? electron : require(id))
+  const { TtsController } = load('src/main/controller/tts.ts', { require: requireMock }, [
+    'electron',
+    'openai'
+  ])
+  new TtsController({
+    mainWindow: { webContents: sender },
+    windowManager: {},
+    appConfig: { load: () => ({ tts, translation }) }
+  }).mount()
+  const getPlayback = handlers.get('tts:get-playback-config')
+  assert.equal(getPlayback({ sender: { id: 2 } }, '先生'), null)
+  assert.throws(() => getPlayback({ sender }, ' '), /朗读文本/)
+  assert.throws(() => getPlayback({ sender }, 'a'.repeat(801)), /朗读文本/)
+  assert.equal(await electron.ipcRenderer.invoke('tts:get-config'), tts)
+  const { createTtsPlayback, getSystemTtsVoices } = load('src/preload/tts.ts', {
+    require: requireMock,
+    process: { platform: 'win32' },
+    window: Object.assign(new EventTarget(), {
+      speechSynthesis: synthesis,
+      SpeechSynthesisUtterance
+    }),
+    document: new EventTarget(),
+    SpeechSynthesisUtterance
+  })
+
+  const voices = await getSystemTtsVoices()
+  assert.deepEqual(
+    voices.map((voice) => voice.uri),
+    ['Ava', 'Daria', 'Katya', 'Milena', 'Kyoko', 'Ting-Ting', 'Cloud']
+  )
+  const playback = createTtsPlayback()
+  const read = async (text) => {
+    const previousCount = spoken.length
+    const states = []
+    playback.speak(text, (state, message) => states.push({ state, message }))
+    await nextTurn()
+    const utterance = spoken.length > previousCount ? spoken.at(-1) : undefined
+    utterance?.onstart()
+    utterance?.onend()
+    return { states, utterance }
+  }
+
+  tts.systemVoiceUri = russian.voiceURI
+  const russianResult = await read('Здравствуйте!')
+  assert.equal(russianResult.utterance.voice, russian)
+  assert.equal(russianResult.utterance.lang, 'ru-RU')
+  assert.deepEqual(
+    russianResult.states.map(({ state }) => state),
+    ['waiting', 'playing', 'completed']
+  )
+
+  tts.systemVoiceUri = english.voiceURI
+  const englishResult = await read('apple')
+  assert.equal(englishResult.utterance.voice, english)
+  assert.equal(englishResult.utterance.lang, 'en-US')
+
+  const japaneseResult = await read('東京タワーがきれい')
+  assert.equal(japaneseResult.utterance.voice, japanese)
+  assert.equal(japaneseResult.utterance.lang, 'ja-JP')
+
+  const chineseResult = await read('今天天气很好')
+  assert.equal(chineseResult.utterance.voice, chinese)
+  assert.equal(chineseResult.utterance.lang, 'zh-CN')
+
+  tts.systemVoiceUri = otherRussian.voiceURI
+  assert.equal((await read('подъезд')).utterance.voice, otherRussian)
+  for (const [primary, secondary, text, expected] of [
+    ['ja', 'zh', '先生', japanese],
+    ['zh', 'ja', '先生', chinese],
+    ['en', 'ja', '先生', japanese],
+    ['en', 'zh', '先生', chinese],
+    ['de', 'ja', '123', japanese],
+    ['en', 'ja', '123', english],
+    ['ja', 'zh', 'apple', english],
+    ['ja', 'zh', '今天天气很好', chinese],
+    ['zh', 'ja', 'おはよう', japanese],
+    ['fr', 'de', 'дом', otherRussian]
+  ]) {
+    translation.targetLanguage = primary
+    translation.secondaryTargetLanguage = secondary
+    const { utterance, states } = await read(text)
+    assert.equal(utterance?.voice, expected, `${primary}/${secondary} ${text}`)
+    assert.equal(states.at(-1).state, 'completed')
+  }
+  translation.targetLanguage = 'ja'
+  translation.secondaryTargetLanguage = 'zh'
+  synthesis.getVoices = () => [english, chinese, remote]
+  assert.equal((await read('先生')).utterance.voice, chinese)
+  assert.equal((await read('объект')).utterance.voice, remote)
+  synthesis.getVoices = () => [english]
+  for (const text of ['Bonjour le monde', 'Здравствуйте!', '123']) {
+    const { states, utterance } = await read(text)
+    assert.equal(utterance, undefined, text)
+    assert.equal(states.at(-1).state, 'aborted', text)
+  }
+  synthesis.getVoices = () => [remote]
+  assert.equal((await read('Здравствуйте!')).utterance.voice, remote)
 })
 
 test('cleanup for an old lookup leaves the newer playback active', async () => {
   const config = deferred()
   const { createTtsPlayback } = load('src/preload/tts.ts', {
-    require: (id) =>
-      id === 'electron' ? { ipcRenderer: { invoke: () => config.promise } } : require(id),
+    require: () => ({ ipcRenderer: { invoke: () => config.promise } }),
     window: new EventTarget(),
     document: new EventTarget()
   })

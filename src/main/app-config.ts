@@ -107,6 +107,9 @@ const DEFAULT_CONFIG: AppConfig = {
     engine: 'system',
     autoPronounceOnLookup: false,
     systemVoiceUri: null,
+    voiceMode: 'auto',
+    voiceLanguage: '',
+    voicePreferences: {},
     openai: { baseUrl: '', model: '', voice: '' },
     elevenlabs: { model: 'eleven_multilingual_v2', voiceId: 'EXAVITQu4vr4xnSDxMaL' },
     azure: { region: '', voice: 'en-US-AndrewNeural' },
@@ -233,6 +236,9 @@ function parseConfig(value: unknown): AppConfig {
       engine?: unknown
       autoPronounceOnLookup?: unknown
       systemVoiceUri?: unknown
+      voiceMode?: unknown
+      voiceLanguage?: unknown
+      voicePreferences?: Record<string, unknown>
       openai?: { baseUrl?: unknown; model?: unknown; voice?: unknown }
       elevenlabs?: { model?: unknown; voiceId?: unknown }
       azure?: { region?: unknown; voice?: unknown }
@@ -353,6 +359,17 @@ function parseConfig(value: unknown): AppConfig {
         )
           ? (candidate.tts.engine as TtsConfig['engine'])
           : 'system',
+      voiceMode: candidate.tts?.voiceMode === 'manual' ? 'manual' : 'auto',
+      voiceLanguage:
+        typeof candidate.tts?.voiceLanguage === 'string' ? candidate.tts.voiceLanguage : '',
+      voicePreferences: Object.fromEntries(
+        Object.entries(candidate.tts?.voicePreferences ?? {}).filter(
+          (entry): entry is [string, string] =>
+            TRANSLATION_LANGUAGES.some((code) => code === entry[0]) &&
+            typeof entry[1] === 'string' &&
+            entry[1].length <= 500
+        )
+      ),
       systemVoiceUri:
         typeof candidate.tts?.systemVoiceUri === 'string' ? candidate.tts.systemVoiceUri : null,
       openai: {
@@ -425,6 +442,7 @@ function cloneConfig(config: AppConfig): AppConfig {
     },
     tts: {
       ...config.tts,
+      voicePreferences: { ...config.tts.voicePreferences },
       openai: { ...config.tts.openai },
       elevenlabs: { ...config.tts.elevenlabs },
       azure: { ...config.tts.azure },

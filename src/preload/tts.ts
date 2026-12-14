@@ -2,77 +2,93 @@ import { ipcRenderer } from 'electron'
 
 import {
   TTS_MAX_TEXT_LENGTH,
+  chooseVoice,
+  voiceLanguage,
   type TtsConfig,
   type TtsPlayback,
+  type TtsPlaybackConfig,
   type TtsStateListener,
   type TtsVoice
 } from '../shared/tts'
-
 const SYSTEM_AUTO_PRONOUNCE_DELAY_MS = 150
-const SUPPORTED_LANGUAGE_CODES = new Set(['zh', 'en', 'ja', 'ko', 'fr', 'de'])
-
-function isSupportedSystemVoice(voice: SpeechSynthesisVoice): boolean {
-  return (
-    voice.localService && SUPPORTED_LANGUAGE_CODES.has(voice.lang.split(/[-_]/, 1)[0].toLowerCase())
-  )
-}
 
 type TtsEngine = {
-  speak: (text: string, config: TtsConfig, onStateChange: TtsStateListener) => () => void
+  speak: (text: string, config: TtsPlaybackConfig, onStateChange: TtsStateListener) => () => void
 }
 
 const systemEngine: TtsEngine = {
   speak(text, config, onStateChange) {
-    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
-      throw new Error('当前系统不支持语音朗读。')
-    }
-    const synthesis = window.speechSynthesis
-    let utterance: SpeechSynthesisUtterance | undefined
-    let timer: ReturnType<typeof setTimeout> | undefined
     let canceled = false
-    const cleanup = (): void => {
-      synthesis.removeEventListener('voiceschanged', onVoicesChanged)
-      if (timer) clearTimeout(timer)
-    }
-    const start = (): boolean => {
-      if (canceled) return true
-      const voices = synthesis.getVoices().filter(isSupportedSystemVoice)
-      if (voices.length === 0) return false
-      cleanup()
-      const voice = config.systemVoiceUri
-        ? voices.find((item) => item.voiceURI === config.systemVoiceUri)
-        : (voices.find((item) => item.default) ?? voices[0])
-      if (!voice) throw new Error('选定的本机语音已不可用，请在设置中重新选择。')
-
-      utterance = new SpeechSynthesisUtterance(text)
-      utterance.voice = voice
-      utterance.lang = voice.lang
+    let stop: (() => void) | undefined
+    const start = async (): Promise<void> => {
+      const voices = await getSystemTtsVoices()
+      if (canceled) return
+      const specified = voices.find((v) => v.uri === config.systemVoiceUri)
+      const languages =
+        config.voiceMode === 'manual'
+          ? [config.voiceLanguage || voiceLanguage(specified?.lang ?? '')]
+          : config.languages
+      const voice = config.preview
+        ? specified
+        : languages.map((code) => chooseVoice(voices, code, config)).find(Boolean)
+      if (!voice) {
+        if (config.preview) throw new Error('音色不可用，请刷新后重试。')
+        ipcRenderer.send('tts:missing', languages[0] || null)
+        onStateChange('aborted')
+        return
+      }
+      if (!config.preview) ipcRenderer.send('tts:missing', null)
+      if (voice.native) {
+        const id = crypto.randomUUID()
+        stop = () => ipcRenderer.send('tts:abort', id)
+        const task = ipcRenderer.invoke('tts:native-speak', id, text, voice.uri)
+        onStateChange('playing')
+        await task
+        if (!canceled) onStateChange('completed')
+        return
+      }
+      const synthesis = window.speechSynthesis
+      const selected = synthesis.getVoices().find((v) => v.voiceURI === voice.uri)
+      if (!selected) throw new Error('音色已不可用。')
+      const utterance = new SpeechSynthesisUtterance(text)
+      utterance.voice = selected
+      utterance.lang = selected.lang
       utterance.onstart = () => onStateChange('playing')
       utterance.onend = () => onStateChange('completed')
       utterance.onerror = (event) => onStateChange('error', `本机朗读失败：${event.error}`)
-      synthesis.speak(utterance)
-      return true
-    }
-    const onVoicesChanged = (): void => {
-      try {
-        start()
-      } catch (error) {
-        onStateChange('error', error instanceof Error ? error.message : '本机朗读失败。')
+      stop = () => {
+        utterance.onstart = null
+        utterance.onend = null
+        utterance.onerror = null
+        synthesis.cancel()
       }
+      synthesis.speak(utterance)
     }
-    if (!start()) {
-      synthesis.addEventListener('voiceschanged', onVoicesChanged)
-      timer = setTimeout(() => {
-        cleanup()
-        onStateChange('error', '没有找到可用的本机语音。')
-      }, 3_000)
-    }
+    void start().catch((error: unknown) => {
+      if (!canceled)
+        onStateChange('error', error instanceof Error ? error.message : '本机朗读失败。')
+    })
     return () => {
       canceled = true
-      cleanup()
-      if (utterance) synthesis.cancel()
+      stop?.()
     }
   }
+}
+
+export function previewVoice(uri: string, text: string, notify: TtsStateListener): () => void {
+  return systemEngine.speak(
+    text,
+    {
+      engine: 'system',
+      voiceMode: 'manual',
+      voiceLanguage: '',
+      voicePreferences: {},
+      systemVoiceUri: uri,
+      languages: [],
+      preview: true
+    },
+    notify
+  )
 }
 
 const onlineEngine: TtsEngine = {
@@ -168,8 +184,8 @@ export function createTtsPlayback(): TtsPlayback {
       notify('waiting')
 
       void ipcRenderer
-        .invoke('tts:get-config')
-        .then(async (config: TtsConfig | null) => {
+        .invoke('tts:get-playback-config', value)
+        .then(async (config: TtsPlaybackConfig | null) => {
           if (finished) return
           if (!config) throw new Error('无法读取朗读设置。')
           if (config.engine === 'system' && options?.trigger === 'auto') {
@@ -196,17 +212,34 @@ export function createTtsPlayback(): TtsPlayback {
   }
 }
 
-export function getSystemTtsVoices(): TtsVoice[] {
+export async function getSystemTtsVoices(refresh = false): Promise<TtsVoice[]> {
+  if (process.platform === 'darwin') {
+    const native = await ipcRenderer.invoke('tts:voices', refresh)
+    if (native) return native
+  }
   if (!('speechSynthesis' in window)) return []
-  return window.speechSynthesis
-    .getVoices()
-    .filter(isSupportedSystemVoice)
-    .map((voice) => ({
-      uri: voice.voiceURI,
-      name: voice.name,
-      lang: voice.lang,
-      isDefault: voice.default
-    }))
+  const synthesis = window.speechSynthesis
+  if (!synthesis.getVoices().length) {
+    await new Promise<void>((resolve) => {
+      const finish = (): void => {
+        if (!synthesis.getVoices().length) return
+        clearTimeout(timer)
+        synthesis.removeEventListener('voiceschanged', finish)
+        resolve()
+      }
+      const timer = setTimeout(() => {
+        synthesis.removeEventListener('voiceschanged', finish)
+        resolve()
+      }, 3000)
+      synthesis.addEventListener('voiceschanged', finish)
+    })
+  }
+  return synthesis.getVoices().map((voice) => ({
+    uri: voice.voiceURI,
+    name: voice.name,
+    lang: voice.lang,
+    isDefault: voice.default
+  }))
 }
 
 export function onSystemTtsVoicesChanged(callback: () => void): () => void {

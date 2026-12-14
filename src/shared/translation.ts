@@ -1,4 +1,17 @@
-export const TRANSLATION_LANGUAGES = ['zh', 'en', 'ja', 'ko', 'fr', 'de'] as const
+export const TRANSLATION_LANGUAGES = [
+  'zh',
+  'en',
+  'ja',
+  'ko',
+  'fr',
+  'de',
+  'ru',
+  'es',
+  'pt',
+  'it',
+  'ar',
+  'hi'
+] as const
 export type TranslationLanguage = (typeof TRANSLATION_LANGUAGES)[number]
 export type TranslationSourceLanguage = TranslationLanguage | 'auto'
 
@@ -14,7 +27,13 @@ export const TRANSLATION_LANGUAGE_NAMES: Record<TranslationLanguage, string> = {
   ja: '日语',
   ko: '韩语',
   fr: '法语',
-  de: '德语'
+  de: '德语',
+  ru: '俄语',
+  es: '西班牙语',
+  pt: '葡萄牙语',
+  it: '意大利语',
+  ar: '阿拉伯语',
+  hi: '印地语'
 }
 
 export const SYSTEM_TRANSLATION_PROVIDER_ID = 'system-translation'

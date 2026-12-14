@@ -1,5 +1,5 @@
 import { eld } from 'eld/medium'
-import type { TranslationLanguage } from '../../shared/translation'
+import { TRANSLATION_LANGUAGES, type TranslationLanguage } from '../../shared/translation'
 
 const MAX_SAMPLE_LENGTH = 1000
 const HIGH_CONFIDENCE_MARGIN = 0.15
@@ -9,7 +9,14 @@ const ENGLISH_FALLBACK_BOOST = 0.08
 const UNRELIABLE_PRIMARY_BOOST = 0.25
 const UNRELIABLE_SECONDARY_BOOST = 0.2
 const UNRELIABLE_ENGLISH_FALLBACK_BOOST = 0.15
-const LATIN_TRANSLATION_LANGUAGES = new Set<TranslationLanguage>(['en', 'fr', 'de'])
+const LATIN_TRANSLATION_LANGUAGES = new Set<TranslationLanguage>([
+  'en',
+  'fr',
+  'de',
+  'es',
+  'pt',
+  'it'
+])
 
 const URL_OR_EMAIL_PATTERN = /\b(?:https?:\/\/\S+|www\.\S+|[\w.+-]+@[\w.-]+\.[a-z]{2,})\b/giu
 const LETTER_PATTERN = /\p{L}/u
@@ -19,6 +26,7 @@ const HAN_PATTERN = /\p{Script=Han}/gu
 const LATIN_WORD_PATTERN = /(?:\p{Script=Latin}\p{M}*)+/gu
 const SINGLE_LATIN_WORD_PATTERN =
   /^[\s\p{P}]*(?:\p{Script=Latin}\p{M}*)+(?:[-'’](?:\p{Script=Latin}\p{M}*)+)*[\s\p{P}]*$/u
+const CYRILLIC_PATTERN = /\p{Script=Cyrillic}/gu
 
 const latinWordDetector = eld.newInstance()
 latinWordDetector.setLanguageSubset([...LATIN_TRANSLATION_LANGUAGES])
@@ -109,6 +117,58 @@ export function detectLanguage(
   }
 
   return detectedCode
+}
+
+export function matchTtsLanguage(
+  text: string,
+  preferences: readonly TranslationLanguage[]
+): TranslationLanguage[] {
+  const cleaned = text.replace(URL_OR_EMAIL_PATTERN, ' ').trim()
+  if (!LETTER_PATTERN.test(cleaned)) return [...preferences]
+  const kana = cleaned.match(KANA_PATTERN)?.length ?? 0
+  const hangul = cleaned.match(HANGUL_PATTERN)?.length ?? 0
+  const han = cleaned.match(HAN_PATTERN)?.length ?? 0
+  const groups: [string, number][] = [
+    ['cjk', kana + hangul + han],
+    ['latin', cleaned.match(LATIN_WORD_PATTERN)?.length ?? 0],
+    ['ru', cleaned.match(CYRILLIC_PATTERN)?.length ?? 0],
+    ['ar', cleaned.match(/\p{Script=Arabic}/gu)?.length ?? 0],
+    ['hi', cleaned.match(/\p{Script=Devanagari}/gu)?.length ?? 0]
+  ]
+  const [group, count] = groups.sort((a, b) => b[1] - a[1])[0]
+  if (!count) return []
+  // Short words often have unreliable matches across languages sharing a script.
+  if (/\p{L}\p{M}*\s+\p{L}/u.test(cleaned)) {
+    const result = eld.detect(cleaned)
+    const code = normalizeLanguageCode(result.language)
+    if (code && result.isReliable() && !TRANSLATION_LANGUAGES.some((lang) => lang === code))
+      return []
+  }
+  if (group === 'ru' || group === 'ar' || group === 'hi') return [group]
+  if (group === 'cjk') {
+    if (kana > hangul) return ['ja']
+    if (hangul) return ['ko']
+    const result = eld.detect(cleaned)
+    const code = normalizeLanguageCode(result.language)
+    if (result.isReliable() && (code === 'ja' || code === 'zh')) return [code]
+    return [
+      ...new Set<TranslationLanguage>([
+        ...preferences.filter((code) => code === 'zh' || code === 'ja'),
+        'zh',
+        'ja'
+      ])
+    ]
+  }
+  const result = latinWordDetector.detect(cleaned)
+  const ranked = Object.entries(result.getScores())
+    .sort((a, b) => b[1] - a[1])
+    .map(([code]) => code)
+    .filter((code): code is TranslationLanguage =>
+      LATIN_TRANSLATION_LANGUAGES.has(code as TranslationLanguage)
+    )
+  if (result.isReliable() && ranked.length) return [ranked[0]]
+  const preferred = preferences.filter((code) => LATIN_TRANSLATION_LANGUAGES.has(code))
+  return [...new Set<TranslationLanguage>([...preferred, ...ranked, 'en'])]
 }
 
 export function resolveTargetLanguage(
