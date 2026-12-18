@@ -12,7 +12,7 @@ import { screen, type Display, type Point, type Rectangle } from 'electron'
 import { cropAroundPointer, mapOcrBoundsToRegion } from './ocr-crop'
 import { macOcrLanguages } from './mac-ocr-languages'
 import { mapWindowsCaptureRegion } from './windows-capture-geometry'
-import type { CaptureEngine, OcrRecognitionMode } from '../../shared/ocr-settings'
+import type { CaptureEngine, MacOcrLanguage, OcrRecognitionMode } from '../../shared/ocr-settings'
 
 export type CaptureSize = { width: number; height: number }
 
@@ -36,7 +36,8 @@ export async function captureOcrRegion(
   pointer: Point,
   requestedSize: CaptureSize,
   windowsCaptureEngine?: CaptureEngine,
-  macRecognitionMode: OcrRecognitionMode = 'accurate'
+  macRecognitionMode: OcrRecognitionMode = 'accurate',
+  macLanguage: MacOcrLanguage = 'auto'
 ): Promise<OcrSnapshot> {
   const region = ocrCaptureBounds(display, pointer, requestedSize)
   if (process.platform === 'win32') {
@@ -70,7 +71,7 @@ export async function captureOcrRegion(
         width: image.width,
         height: image.height,
         recognize: (rect) =>
-          image.recognize(rect, macOcrLanguages(macRecognitionMode), macRecognitionMode, true),
+          image.recognize(rect, macOcrLanguages(macRecognitionMode, macLanguage), macRecognitionMode, true),
         dispose: () => image.dispose()
       },
       bounds: region
@@ -120,7 +121,8 @@ export async function captureMacOcrRegion(
   display: Display,
   pointer: Point,
   requestedSize: CaptureSize,
-  recognitionMode: OcrRecognitionMode
+  recognitionMode: OcrRecognitionMode,
+  language: MacOcrLanguage = 'auto'
 ): Promise<{ frame: OcrFrame; result: MacOcrResult }> {
   const bounds = ocrCaptureBounds(display, pointer, requestedSize)
   const result = await captureAndRecognizeMacText(
@@ -129,7 +131,7 @@ export async function captureMacOcrRegion(
     bounds.y,
     bounds.width,
     bounds.height,
-    macOcrLanguages(recognitionMode),
+    macOcrLanguages(recognitionMode, language),
     recognitionMode,
     true
   )

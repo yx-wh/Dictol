@@ -48,8 +48,21 @@ int recognize_image(CGImageRef image, const char *language_list, OcrRecognitionM
     VNRecognizeTextRequest *request = [[VNRecognizeTextRequest alloc] init];
     request.recognitionLevel = mode == OcrRecognitionFast
         ? VNRequestTextRecognitionLevelFast : VNRequestTextRecognitionLevelAccurate;
-    request.recognitionLanguages = languages;
-    request.automaticallyDetectsLanguage = YES;
+    // Vision 在不同 macOS 版本支持的语言不同（macOS 12 的 Revision 2 支持中英葡法意德西，
+    // 但不支持 ja/ko 等）。传入不支持的标识符会让识别回退到默认英文模型，这里按系统能力过滤。
+    if (@available(macOS 12.0, *)) {
+        NSError *languageError = nil;
+        NSArray<NSString *> *supported =
+            [request supportedRecognitionLanguagesAndReturnError:&languageError];
+        if (supported.count) {
+            [languages filterUsingPredicate:[NSPredicate predicateWithFormat:@"SELF IN %@", supported]];
+        }
+    }
+    request.recognitionLanguages = languages.count ? languages : @[@"en-US"];
+    // automaticallyDetectsLanguage 是 macOS 13+；12 上依赖调用方传入的显式语言列表。
+    if (@available(macOS 13.0, *)) {
+        request.automaticallyDetectsLanguage = YES;
+    }
     request.usesLanguageCorrection = YES;
     VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:image options:@{}];
     NSError *error = nil;

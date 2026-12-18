@@ -1,0 +1,107 @@
+name: Build macOS 12 (x64)
+
+# 个人分支专用：主线仍为 Electron 44 / macOS 13。
+# 本工作流在 x64 的 macOS 15 runner 上编译，产出可在 macOS 12 Monterey 上运行的 x64 应用。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - macos-12-support
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+
+# 发布到 fork 的 Releases 需要仓库写权限。
+permissions:
+  contents: write
+
+# 新推送到来时取消仍在运行的旧构建。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Verify macOS SDK
+        run: |
+          xcodebuild -version
+          SDK="$(xcrun --sdk macosx --show-sdk-version)"
+          echo "macOS SDK: $SDK"
+          node -e "
+            const [major, minor] = '$SDK'.split('.').map(Number)
+            if (major < 15 || (major === 15 && (minor ?? 0) < 2)) {
+              console.error('需要 macOS 15.2 或更新的 SDK，当前为 ' + '$SDK')
+              process.exit(1)
+            }
+          "
+
+      - name: Ensure Rust target
+        run: rustup target add x86_64-apple-darwin
+
+      # better-sqlite3 在 Node 24 / macOS x64 上没有 prebuild，需要 node-gyp 现场编译；
+      # 缓存已下载的 Node headers，避免每次构建都访问 nodejs.org。
+      - name: Cache node-gyp headers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/node-gyp
+          key: node-gyp-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        run: |
+          for attempt in 1 2 3; do
+            echo "::group::npm ci (attempt $attempt)"
+            if npm ci; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            echo "::endgroup::"
+            echo "::warning::npm ci failed (attempt $attempt), retrying in 20s"
+            sleep 20
+          done
+          echo "::error::npm ci failed after 3 attempts"
+          exit 1
+
+      - name: Build x64 app
+        env:
+          # 原生模块与 OCR 回退统一以 macOS 12 为最低版本。
+          MACOSX_DEPLOYMENT_TARGET: '12.0'
+          # 项目使用 ad-hoc 签名，避免 electron-builder 自动查找 Developer ID。
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        # 只产出安装包，不尝试发布到 GitHub Release（CI 未配置 GH_TOKEN）。
+        run: npm run build:mac -- --publish never
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: dictol-macos12-x64
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/latest-mac.yml
+          if-no-files-found: error
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="macos12-v${VERSION}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.dmg dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/*.dmg dist/*.zip \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "macOS 12 x64 v${VERSION}" \
+              --notes "针对 macOS 12 Monterey 的个人构建：Electron 43 + CoreGraphics 截图回退，保留截图翻译与 OCR。"
+          fi

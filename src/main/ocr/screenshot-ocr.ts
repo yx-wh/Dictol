@@ -26,7 +26,11 @@ export async function selectScreenshotRegion(
     return {
       bounds: selected.bounds,
       recognize: async () => {
-        const result = await selected.image.recognize(null, macOcrLanguages(mode), mode)
+        const result = await selected.image.recognize(
+          null,
+          macOcrLanguages(mode, config.language),
+          mode
+        )
         return screenshotTranslationText(result.observations)
       },
       dispose: () => selected.image.dispose()

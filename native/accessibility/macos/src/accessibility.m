@@ -947,8 +947,29 @@ static NSDictionary *selection_context_for_markers(AXUIElementRef element) {
     CFRelease(value);
     if (!anchor || !focus) return nil;
     // Providers can report anchor and focus in drag order. Sort them in document order.
-    id ordered = marker_parameter(element, kAXTextMarkerRangeForUnorderedTextMarkersParameterizedAttribute,
-                                  (__bridge CFArrayRef)@[anchor, focus]);
+    // kAXTextMarkerRangeForUnorderedTextMarkersParameterizedAttribute 是 macOS 14+；
+    // macOS 12/13 先按 anchor→focus 构造，反向选区读不到文本时交换 anchor/focus 再试一次。
+    id ordered;
+    if (@available(macOS 14.0, *)) {
+        ordered = marker_parameter(element, kAXTextMarkerRangeForUnorderedTextMarkersParameterizedAttribute,
+                                   (__bridge CFArrayRef)@[anchor, focus]);
+    } else {
+        ordered = CFBridgingRelease(AXTextMarkerRangeCreate(NULL, (__bridge AXTextMarkerRef)anchor,
+                                                            (__bridge AXTextMarkerRef)focus));
+        BOOL usable = ordered &&
+                      CFGetTypeID((__bridge CFTypeRef)ordered) == AXTextMarkerRangeGetTypeID();
+        NSString *initial = usable
+            ? bounded_marker_text(element, (__bridge AXTextMarkerRangeRef)ordered, selection_max_length)
+            : nil;
+        if (!initial.length) {
+            id reversed = CFBridgingRelease(AXTextMarkerRangeCreate(NULL, (__bridge AXTextMarkerRef)focus,
+                                                                    (__bridge AXTextMarkerRef)anchor));
+            if (reversed &&
+                CFGetTypeID((__bridge CFTypeRef)reversed) == AXTextMarkerRangeGetTypeID()) {
+                ordered = reversed;
+            }
+        }
+    }
     if (!ordered || CFGetTypeID((__bridge CFTypeRef)ordered) != AXTextMarkerRangeGetTypeID()) return nil;
     NSString *selected = bounded_marker_text(element, (__bridge AXTextMarkerRangeRef)ordered,
                                              selection_max_length);

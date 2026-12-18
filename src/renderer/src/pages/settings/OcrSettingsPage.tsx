@@ -10,11 +10,14 @@ import {
 } from '@/components/ui/field'
 import { useOcrConfig, useSaveOcrConfig } from '@/hooks/use-ocr-config'
 import {
+  macOcrLanguageOptionsForVersion,
+  normalizeMacOcrLanguage,
   OCR_ENGINE_OPTIONS,
   OCR_LANGUAGE_OPTIONS,
   OCR_RECOGNITION_MODE_OPTIONS,
   CAPTURE_ENGINE_OPTIONS,
   type CaptureEngine,
+  type MacOcrLanguage,
   type OcrEngine,
   type OcrLanguage
 } from '../../../../shared/ocr-settings'
@@ -25,7 +28,9 @@ export function OcrSettingsPage(): React.JSX.Element {
   const config = configQuery.data
   const isMac = window.dictol.platform === 'darwin'
   const macConfig = config && 'recognitionMode' in config ? config : undefined
-  const windowsConfig = config && 'language' in config ? config : undefined
+  const macOcrLanguageOptions = macOcrLanguageOptionsForVersion(window.dictol.systemVersion)
+  // WindowsOcrConfig 独有 captureEngine；macOS 配置也带 language，不能用 language 区分平台。
+  const windowsConfig = config && 'captureEngine' in config ? config : undefined
   const error = configQuery.error?.message ?? saveConfig.error?.message
   const status = configQuery.isPending ? (
     <p className="mt-3 text-sm text-muted-foreground">正在读取 OCR 设置…</p>
@@ -76,6 +81,36 @@ export function OcrSettingsPage(): React.JSX.Element {
                 }}
               >
                 {OCR_LANGUAGE_OPTIONS.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </SettingsRow>
+          )}
+          {isMac && (
+            <SettingsRow
+              label="识别语言"
+              description="自动按系统支持的语言识别；指定单一语言可避免中英混排误判"
+            >
+              <select
+                aria-label="OCR 识别语言"
+                className="h-9 w-56 max-w-[60vw] rounded-md border border-input bg-background px-3 text-sm"
+                disabled={!macConfig || saveConfig.isPending}
+                value={normalizeMacOcrLanguage(
+                  macConfig?.language ?? 'auto',
+                  window.dictol.systemVersion
+                )}
+                onChange={(event) => {
+                  if (macConfig && !saveConfig.isPending) {
+                    saveConfig.mutate({
+                      ...macConfig,
+                      language: event.target.value as MacOcrLanguage
+                    })
+                  }
+                }}
+              >
+                {macOcrLanguageOptions.map(({ value, label }) => (
                   <option key={value} value={value}>
                     {label}
                   </option>

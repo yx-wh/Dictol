@@ -18,7 +18,11 @@ export class OcrController extends BaseController {
     let ocr: OcrConfig
     if (process.platform === 'darwin') {
       if (!isMacOcrConfig(request)) throw new Error('OCR 设置格式无效。')
-      ocr = { engine: request.engine, recognitionMode: request.recognitionMode }
+      ocr = {
+        engine: request.engine,
+        recognitionMode: request.recognitionMode,
+        language: request.language
+      }
     } else {
       if (!isWindowsOcrConfig(request)) throw new Error('OCR 设置格式无效。')
       ocr = {

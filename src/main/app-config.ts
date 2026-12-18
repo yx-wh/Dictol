@@ -7,6 +7,7 @@ import type { DictionaryDisplay } from '../shared/dictionary-display'
 import type { ThemeMode } from '../shared/theme-mode'
 import type { TtsConfig } from '../shared/tts'
 import {
+  isMacOcrLanguage,
   isOcrRecognitionMode,
   type MacOcrConfig,
   type OcrConfig,
@@ -60,7 +61,11 @@ export type AppConfig = {
   webServer: WebServerConfig
 }
 
-const DEFAULT_MAC_OCR_CONFIG: MacOcrConfig = { engine: 'system', recognitionMode: 'accurate' }
+const DEFAULT_MAC_OCR_CONFIG: MacOcrConfig = {
+  engine: 'system',
+  recognitionMode: 'accurate',
+  language: 'auto'
+}
 const DEFAULT_WINDOWS_OCR_CONFIG: WindowsOcrConfig = {
   engine: 'system',
   language: 'system',
@@ -257,7 +262,10 @@ function parseConfig(value: unknown): AppConfig {
             ...DEFAULT_MAC_OCR_CONFIG,
             recognitionMode: isOcrRecognitionMode(recognitionMode)
               ? recognitionMode
-              : DEFAULT_MAC_OCR_CONFIG.recognitionMode
+              : DEFAULT_MAC_OCR_CONFIG.recognitionMode,
+            language: isMacOcrLanguage(candidate.ocr?.language)
+              ? candidate.ocr.language
+              : DEFAULT_MAC_OCR_CONFIG.language
           }
         : process.platform === 'win32'
           ? { ...DEFAULT_WINDOWS_OCR_CONFIG, ...windowsOcr }

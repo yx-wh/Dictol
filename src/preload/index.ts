@@ -263,6 +263,7 @@ ipcRenderer.on('app:search-request', (_event, request: MainWindowSearchRequest) 
 
 const api = Object.freeze({
   platform: process.platform,
+  systemVersion: process.getSystemVersion(),
   mainWindowChromeMaterial: getMainWindowChromeMaterial(
     process.platform,
     process.getSystemVersion()
