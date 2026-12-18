@@ -174,7 +174,11 @@ export function parseDictionaryEntryResourceUrl(value: string): DictionaryResour
   return resourcePath ? { dictionaryId, resourcePath } : null
 }
 
-export function parseDictionaryIdFromReferrer(value: string): number | null {
+/** 从 dictol-entry 词条文档地址（referrer、initiatorOrigin）解析出词典 ID。 */
+export function parseDictionaryIdFromEntryDocument(
+  value: string | null | undefined
+): number | null {
+  if (!value) return null
   const url = parseUrl(value)
   if (!url || url.protocol !== `${ENTRY_SCHEME}:`) return null
   return parseDictionaryHostname(url.hostname)

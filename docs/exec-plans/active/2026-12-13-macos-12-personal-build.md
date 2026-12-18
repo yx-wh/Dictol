@@ -34,6 +34,7 @@
 - [x] 合并主线 `ba74feb`：`ax_text_marker.h` 改用 `#ifndef` + `CFSTR` 补齐宏定义，替换先前的 dlsym 方案。
 - [x] macOS 12 上 OCR 语言下拉隐藏系统不支持的日语、韩语（preload 暴露 `systemVersion`，`macOcrLanguageOptionsForVersion` 过滤）。
 - [x] macOS 12/13 反向选区：`AXTextMarkerRangeCreate` 读不到文本时交换 anchor/focus 重试（`accessibility.m`、`editable_replacement.m`）。
+- [x] 合并主线 PR #8（Hunspell 词形还原）：`binding.gyp` 的 `MACOSX_DEPLOYMENT_TARGET` 改由环境变量覆盖（默认 13.0，CI 传 12.0），CI 构建新增 `hunspell.node`。
 
 ## 关键决策
 
