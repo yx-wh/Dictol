@@ -191,11 +191,7 @@ export class DictionaryViewController extends BaseController {
   }
 
   copyText = async (event: IpcMainInvokeEvent, text: string): Promise<void> => {
-    if (
-      !this.acceptsViewSender(event.sender.id) ||
-      typeof text !== 'string' ||
-      !text
-    ) {
+    if (!this.acceptsViewSender(event.sender.id) || typeof text !== 'string' || !text) {
       return
     }
     await clipboard.writeText(text)
@@ -472,6 +468,14 @@ export class DictionaryViewController extends BaseController {
         })
       }
     )
+    // 渲染进程崩溃时页面会整块变白，日志里必须留下痕迹，否则只会看到「页面空白」。
+    view.webContents.on('render-process-gone', (_event, details) => {
+      console.error('[DictionaryView] renderer process gone', {
+        reason: details.reason,
+        exitCode: details.exitCode,
+        url: view.webContents.getURL()
+      })
+    })
     view.webContents.on('did-navigate', () => {
       view.webContents.navigationHistory.clear()
     })
@@ -494,15 +498,15 @@ export class DictionaryViewController extends BaseController {
         {
           label: '复制图片',
           click: () =>
-            void copyContextImageToClipboard(view.webContents, params).catch(
-              (error: unknown) => console.error('Failed to copy dictionary image', error)
+            void copyContextImageToClipboard(view.webContents, params).catch((error: unknown) =>
+              console.error('Failed to copy dictionary image', error)
             )
         },
         {
           label: '下载图片',
           click: () =>
-            void downloadContextImage(window, view.webContents, params).catch(
-              (error: unknown) => console.error('Failed to download dictionary image', error)
+            void downloadContextImage(window, view.webContents, params).catch((error: unknown) =>
+              console.error('Failed to download dictionary image', error)
             )
         },
         {

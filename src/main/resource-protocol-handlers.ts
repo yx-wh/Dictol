@@ -12,7 +12,7 @@ import {
   parseDictionaryAggregateUrl,
   parseDictionaryEntryUrl,
   parseDictionaryAssetUrl,
-  parseDictionaryIdFromReferrer,
+  parseDictionaryIdFromEntryDocument,
   parseScopedResourceUrl,
   parseUnscopedResourcePath
 } from './dictionary-entry-url'
@@ -280,29 +280,40 @@ export class DictionaryResourceProtocolHandlers {
     if (methodError) return methodError
 
     try {
-      const referrerDictionaryId = parseDictionaryIdFromReferrer(request.referrer)
+      const initiatorOrigin = getInitiatorOrigin(request)
+      // referrer 会受到请求页面的 referrer 策略影响，媒体请求上也常常缺失，
+      // 因此再补一个来自渲染进程的 initiatorOrigin 作为定位词典的兜底。
+      const documentDictionaryId =
+        parseDictionaryIdFromEntryDocument(request.referrer) ??
+        parseDictionaryIdFromEntryDocument(initiatorOrigin)
       const contextDictionaryId = parseDictionaryIdHeader(request.headers.get(DICTIONARY_ID_HEADER))
       // URL 未绑定词典时，由来源页面或请求头提供词典 ID。
       const scopedResource = parseScopedResourceUrl(request.url, scheme)
       if (
         scopedResource?.dictionaryId !== undefined &&
-        ((referrerDictionaryId !== null && referrerDictionaryId !== scopedResource.dictionaryId) ||
+        ((documentDictionaryId !== null && documentDictionaryId !== scopedResource.dictionaryId) ||
           (contextDictionaryId !== null && contextDictionaryId !== scopedResource.dictionaryId))
       ) {
         return textResponse('Dictionary resource context mismatch', 400)
       }
       if (
-        referrerDictionaryId !== null &&
+        documentDictionaryId !== null &&
         contextDictionaryId !== null &&
-        referrerDictionaryId !== contextDictionaryId
+        documentDictionaryId !== contextDictionaryId
       ) {
         return textResponse('Dictionary resource context mismatch', 400)
       }
       const dictionaryId =
-        scopedResource?.dictionaryId ?? referrerDictionaryId ?? contextDictionaryId
+        scopedResource?.dictionaryId ?? documentDictionaryId ?? contextDictionaryId
       const resourcePath =
         scopedResource?.resourcePath ?? parseUnscopedResourcePath(request.url, scheme)
       if (dictionaryId === null || !resourcePath) {
+        console.warn('[DictionaryResource] missing dictionary context', {
+          url: request.url,
+          referrer: request.referrer,
+          initiatorOrigin,
+          hasContextHeader: contextDictionaryId !== null
+        })
         return textResponse('Invalid dictionary resource request', 400)
       }
 
@@ -599,6 +610,12 @@ function escapeHtml(value: string): string {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
+}
+
+/** Electron 在 protocol.handle 的 Request 上附带发起方 origin，但全局 Request 类型未声明。 */
+function getInitiatorOrigin(request: Request): string | null {
+  const value = (request as Request & { initiatorOrigin?: string | null }).initiatorOrigin
+  return value ?? null
 }
 
 function parseDictionaryIdHeader(value: string | null): number | null {
