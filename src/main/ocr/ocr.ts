@@ -25,13 +25,13 @@ export async function captureTextUnderCursor(
 
   if (process.platform === 'darwin') {
     const { captureTextUnderCursor: captureMacText } = await import('./mac-ocr')
-    const recognitionMode =
-      config && 'recognitionMode' in config ? config.recognitionMode : undefined
-    return captureMacText(mode, onCaptureReady, recognitionMode)
+    const macConfig = config && 'recognitionMode' in config ? config : undefined
+    return captureMacText(mode, onCaptureReady, macConfig?.recognitionMode, macConfig?.language)
   }
   if (process.platform === 'win32') {
     const { captureWindowsTextUnderCursor } = await import('./win-ocr')
-    const windowsConfig = config && 'language' in config ? config : undefined
+    // WindowsOcrConfig 独有 captureEngine；macOS 配置也带 language，不能用 language 区分平台。
+    const windowsConfig = config && 'captureEngine' in config ? config : undefined
     return captureWindowsTextUnderCursor(
       mode,
       onCaptureReady,

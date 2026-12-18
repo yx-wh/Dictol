@@ -521,9 +521,7 @@ export class DictionaryViewController extends BaseController {
       {
         label: '复制',
         click: () => {
-          void clipboard.writeText(text).catch((error: unknown) => {
-            console.error('Failed to copy dictionary text', error)
-          })
+          clipboard.writeText(text)
         }
       },
       {

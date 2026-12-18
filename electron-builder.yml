@@ -175,7 +175,7 @@ nsis:
 mac:
   appId: Dictol
   icon: build/icon.icns
-  minimumSystemVersion: '13.0'
+  minimumSystemVersion: '12.0'
   artifactName: ${name}-${version}-${arch}-mac.${ext}
   # Do not let electron-builder sign with a fallback identity. The afterPack
   # hook ad-hoc signs executable code on both macOS architectures; the app has

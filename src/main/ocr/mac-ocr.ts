@@ -1,6 +1,6 @@
 import { chineseWordRange } from '@dictol/ocr-native'
 import { screen, type Display, type Point } from 'electron'
-import type { OcrRecognitionMode } from '../../shared/ocr-settings'
+import type { MacOcrLanguage, OcrRecognitionMode } from '../../shared/ocr-settings'
 import type { OcrLookupMode } from '../app-runtime'
 import { mapOcrQuadToRegion } from './ocr-crop'
 import { captureMacOcrRegion, recognizeOcrSnapshot } from './ocr-screen-capture'
@@ -13,13 +13,21 @@ const dictionaryCaptureSize = { width: 1000, height: 300 }
 export async function captureTextUnderCursor(
   mode: OcrLookupMode,
   onCaptureReady?: () => void,
-  recognitionMode: OcrRecognitionMode = 'accurate'
+  recognitionMode: OcrRecognitionMode = 'accurate',
+  language: MacOcrLanguage = 'auto'
 ): Promise<OcrCapture | null> {
   if (process.platform !== 'darwin') return null
   const pointer = screen.getCursorScreenPoint()
   const display = screen.getDisplayNearestPoint(pointer)
-  if (mode === 'dictionary') return captureDictionaryText(display, pointer, recognitionMode)
-  const snapshot = await captureAiOcrRegion(display, pointer, undefined, recognitionMode)
+  if (mode === 'dictionary')
+    return captureDictionaryText(display, pointer, recognitionMode, language)
+  const snapshot = await captureAiOcrRegion(
+    display,
+    pointer,
+    undefined,
+    recognitionMode,
+    language
+  )
   try {
     onCaptureReady?.()
     let captured = await recognizeOcrSnapshot(snapshot, pointer, {
@@ -60,13 +68,15 @@ export async function captureTextUnderCursor(
 async function captureDictionaryText(
   display: Display,
   pointer: Point,
-  recognitionMode: OcrRecognitionMode
+  recognitionMode: OcrRecognitionMode,
+  language: MacOcrLanguage
 ): Promise<OcrCapture | null> {
   const initial = await captureMacOcrRegion(
     display,
     pointer,
     dictionaryCaptureSize,
-    recognitionMode
+    recognitionMode,
+    language
   )
   const frame = initial.frame
   const hit = selectOcrTextHit(

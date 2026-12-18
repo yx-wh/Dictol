@@ -101,7 +101,7 @@ for (const [arch, target] of [
         ['run', 'adblock:build', '--', '--target', target]
       ]
     )
-    assert.ok(calls.every((call) => call.env.MACOSX_DEPLOYMENT_TARGET === '13.0'))
+    assert.ok(calls.every((call) => call.env.MACOSX_DEPLOYMENT_TARGET === '12.0'))
   })
 }
 
