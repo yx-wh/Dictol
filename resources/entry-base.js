@@ -94,62 +94,8 @@
       if (signal?.aborted) stop()
     }
 
-    // 词典音源链接播放拦截
-    const soundAudio = new Audio()
-    // 与主进程 resource-protocol.ts getMimeType 的音频类型保持一致。
-    // spx 保留仅为兜底兼容旧链接，Chromium 实际无法解码 Speex。
-    const dictionaryAudioPattern =
-      /\.(?:mp3|wav|ogg|oga|opus|webm|weba|flac|aac|mp4|m4a|m4b|m4r|spx)(?:[?#]|$)/i
-
-    const resolveDictionaryAudioHref = (anchor) => {
-      const rawHref = anchor?.getAttribute('href')?.trim()
-      if (!rawHref) return ''
-      if (!/^(?:sound|snd|audio):\/\//i.test(rawHref)) return ''
-      return dictionaryAudioPattern.test(rawHref) ? rawHref : ''
-    }
-
-    const playDictionaryAudio = (href) => {
-      if (!soundAudio.paused) soundAudio.pause()
-      soundAudio.src = href
-      void soundAudio.play().catch((error) => {
-        if (error?.name !== 'AbortError') {
-          console.error('Failed to play dictionary audio', error)
-        }
-      })
-    }
-
-    // 播放内置音频：捕获阶段只安装 fallback，不抢先播放词典自己的音频。
-    const installDictionaryAudioFallback = (event) => {
-      const target = event.target instanceof Element ? event.target : null
-      const anchor = target?.closest('a[href]')
-      if (!target || !anchor) return
-
-      const href = resolveDictionaryAudioHref(anchor)
-      if (!href) return
-
-      let fallbackInvoked = false
-      const fallback = (clickEvent) => {
-        fallbackInvoked = true
-
-        // 词典自己的 handler 已经处理了这个点击，避免重复播放。
-        if (clickEvent.defaultPrevented) return
-
-        clickEvent.preventDefault()
-        clickEvent.stopPropagation()
-        playDictionaryAudio(href)
-      }
-
-      target.addEventListener('click', fallback, { once: true })
-
-      // 如果事件没有到达 target 阶段，清理临时 listener，避免泄漏。
-      setTimeout(() => {
-        if (!fallbackInvoked) target.removeEventListener('click', fallback)
-      }, 0)
-    }
-
-    document.addEventListener('click', installDictionaryAudioFallback, true)
-
-    // 词条跳转兜底
+    // 音源（sound://、snd://、audio://）点击由 preload 的 dictionary-audio 统一处理，
+    // 这里只负责词条跳转兜底。
     document.addEventListener(
       'click',
       (event) => {
