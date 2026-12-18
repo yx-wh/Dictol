@@ -16,7 +16,7 @@ const cargoCpArtifact = join(
   'cargo-cp-artifact.js'
 )
 
-if (process.platform === 'darwin') process.env.MACOSX_DEPLOYMENT_TARGET ??= '13.0'
+if (process.platform === 'darwin') process.env.MACOSX_DEPLOYMENT_TARGET ??= '12.0'
 
 const { values } = parseArgs({ options: { target: { type: 'string' } } })
 const target = getNativeBuildTarget(values.target ?? process.env.DICTOL_ADBLOCK_TARGET)

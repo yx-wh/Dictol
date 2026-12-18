@@ -1,6 +1,8 @@
 #import "capture.h"
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <CoreImage/CoreImage.h>
+#import <AppKit/AppKit.h>
+#import <stdlib.h>
 
 // 同步入口由绑定层 execute 的释放池覆盖；独立队列上的样本回调需自行管理释放池。
 
@@ -18,10 +20,23 @@ static BOOL wait_for(dispatch_semaphore_t semaphore, NSError **error) {
     return YES;
 }
 
+static NSDictionary *bounds(CGRect rect) {
+    return @{ @"x": @(rect.origin.x), @"y": @(rect.origin.y),
+              @"width": @(rect.size.width), @"height": @(rect.size.height) };
+}
+
+static double overlap(CGRect a, CGRect b) {
+    CGRect rect = CGRectIntersection(a, b);
+    return CGRectIsNull(rect) ? 0 : rect.size.width * rect.size.height;
+}
+
+// ===== ScreenCaptureKit 路径（macOS 13+）=====
+
 // 将系统回调转为工作线程可顺序使用的结果；回调持有的 __block 对象可安全晚于超时返回。
 // 两个参数都只筛选枚举结果中的窗口，不控制后续整屏截图的内容。
 static SCShareableContent *get_shareable_content(BOOL exclude_desktop_windows,
-                                               BOOL on_screen_windows_only, NSError **error) {
+                                               BOOL on_screen_windows_only,
+                                               NSError **error) API_AVAILABLE(macos(13.0)) {
     dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
     __block SCShareableContent *result;
     __block NSError *failure;
@@ -37,18 +52,8 @@ static SCShareableContent *get_shareable_content(BOOL exclude_desktop_windows,
     return result;
 }
 
-static NSDictionary *bounds(CGRect rect) {
-    return @{ @"x": @(rect.origin.x), @"y": @(rect.origin.y),
-              @"width": @(rect.size.width), @"height": @(rect.size.height) };
-}
-
-static double overlap(CGRect a, CGRect b) {
-    CGRect rect = CGRectIntersection(a, b);
-    return CGRectIsNull(rect) ? 0 : rect.size.width * rect.size.height;
-}
-
 // 只组装显示器信息；返回的是本次调用的目标快照，不缓存系统对象。
-NSArray *list_displays(NSError **error) {
+static NSArray *sc_list_displays(NSError **error) API_AVAILABLE(macos(13.0)) {
     SCShareableContent *items = get_shareable_content(NO, NO, error);
     if (!items) return nil;
     NSMutableArray *result = [NSMutableArray array];
@@ -59,7 +64,7 @@ NSArray *list_displays(NSError **error) {
 }
 
 // 展示窗口列表时排除桌面类窗口，仅保留屏幕上与显示器相交的候选。
-NSArray *list_windows(NSError **error) {
+static NSArray *sc_list_windows(NSError **error) API_AVAILABLE(macos(13.0)) {
     SCShareableContent *items = get_shareable_content(YES, YES, error);
     if (!items) return nil;
     NSMutableArray *result = [NSMutableArray array];
@@ -81,7 +86,8 @@ NSArray *list_windows(NSError **error) {
     return result;
 }
 
-static SCDisplay *find_display(SCShareableContent *items, uint32_t display_id, NSError **error) {
+static SCDisplay *find_display(SCShareableContent *items, uint32_t display_id,
+                               NSError **error) API_AVAILABLE(macos(13.0)) {
     for (SCDisplay *display in items.displays) {
         if (display.displayID == display_id) return display;
     }
@@ -91,6 +97,7 @@ static SCDisplay *find_display(SCShareableContent *items, uint32_t display_id, N
 
 // macOS 13 的单帧接收器：仅保留首个完整帧或错误。
 // 样本回调、流错误及等待线程通过同一把锁竞争完成权，后到的事件不能覆盖结果。
+API_AVAILABLE(macos(13.0))
 @interface DictolFrame : NSObject <SCStreamOutput, SCStreamDelegate>
 @property dispatch_semaphore_t ready;
 @property (strong) id image;
@@ -110,7 +117,8 @@ static SCDisplay *find_display(SCShareableContent *items, uint32_t display_id, N
         dispatch_semaphore_signal(self.ready);
     }
 }
-- (void)stream:(SCStream *)stream didOutputSampleBuffer:(CMSampleBufferRef)sample ofType:(SCStreamOutputType)type {
+- (void)stream:(SCStream *)stream didOutputSampleBuffer:(CMSampleBufferRef)sample
+        ofType:(SCStreamOutputType)type {
     // 样本队列不共享 Node 工作线程的释放池，及时清理每帧的 Core Image 临时对象。
     @autoreleasepool {
         if (type != SCStreamOutputTypeScreen || !CMSampleBufferIsValid(sample)) return;
@@ -136,7 +144,8 @@ static SCDisplay *find_display(SCShareableContent *items, uint32_t display_id, N
 @end
 
 // macOS 13 没有 SCScreenshotManager：启动流、等待首帧，再停止并返回自持有图像。
-static CGImageRef stream_frame(SCContentFilter *filter, SCStreamConfiguration *config, NSError **error) {
+static CGImageRef stream_frame(SCContentFilter *filter, SCStreamConfiguration *config,
+                               NSError **error) API_AVAILABLE(macos(13.0)) {
     DictolFrame *receiver = [DictolFrame new];
     SCStream *stream = [[SCStream alloc] initWithFilter:filter configuration:config delegate:receiver];
     dispatch_queue_t queue = dispatch_queue_create("dictol.capture.frame", DISPATCH_QUEUE_SERIAL);
@@ -193,7 +202,8 @@ static CGImageRef stream_frame(SCContentFilter *filter, SCStreamConfiguration *c
 }
 
 // 过滤器截图需显式指定输出像素数；调用方只提供目标的点尺寸。
-static SCStreamConfiguration *capture_configuration(SCDisplay *display, CGSize size, NSError **error) {
+static SCStreamConfiguration *capture_configuration(SCDisplay *display, CGSize size,
+                                                    NSError **error) API_AVAILABLE(macos(13.0)) {
     CGDisplayModeRef mode = CGDisplayCopyDisplayMode(display.displayID);
     double scale = mode && CGDisplayModeGetWidth(mode) ?
         (double)CGDisplayModeGetPixelWidth(mode) / CGDisplayModeGetWidth(mode) : 0;
@@ -212,7 +222,8 @@ static SCStreamConfiguration *capture_configuration(SCDisplay *display, CGSize s
 }
 
 // 共享捕获执行，不负责判断截图类型；过滤器和源矩形由各入口明确构造。
-static CGImageRef capture_filtered_image(SCContentFilter *filter, SCStreamConfiguration *config, NSError **error) {
+static CGImageRef capture_filtered_image(SCContentFilter *filter, SCStreamConfiguration *config,
+                                         NSError **error) API_AVAILABLE(macos(13.0)) {
     // 14+ 用过滤器截取单帧；13.x 回退为短时 SCStream。
     if (@available(macOS 14.0, *)) {
         dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
@@ -249,7 +260,8 @@ static CGImageRef capture_image_in_rect(CGRect region, NSError **error) {
 }
 
 // 较早系统通过显示器过滤器截图，将全局区域换算为显示器内的源矩形。
-static CGImageRef capture_region_source_rect(SCDisplay *display, CGRect region, NSError **error) {
+static CGImageRef capture_region_source_rect(SCDisplay *display, CGRect region,
+                                             NSError **error) API_AVAILABLE(macos(13.0)) {
     SCStreamConfiguration *config = capture_configuration(display, region.size, error);
     if (!config) return NULL;
     // sourceRect 以显示器左上角为原点，输入 region 则使用全局坐标。
@@ -259,7 +271,8 @@ static CGImageRef capture_region_source_rect(SCDisplay *display, CGRect region, 
     return capture_filtered_image(filter, config, error);
 }
 
-CGImageRef capture_region(uint32_t display_id, CGRect region, NSError **error) {
+static CGImageRef sc_capture_region(uint32_t display_id, CGRect region,
+                                    NSError **error) API_AVAILABLE(macos(13.0)) {
     SCShareableContent *items = get_shareable_content(NO, NO, error);
     if (!items) return NULL;
     SCDisplay *display = find_display(items, display_id, error);
@@ -274,7 +287,8 @@ CGImageRef capture_region(uint32_t display_id, CGRect region, NSError **error) {
     return capture_region_source_rect(display, region, error);
 }
 
-CGImageRef capture_display(uint32_t display_id, NSError **error) {
+static CGImageRef sc_capture_display(uint32_t display_id,
+                                     NSError **error) API_AVAILABLE(macos(13.0)) {
     SCShareableContent *items = get_shareable_content(NO, NO, error);
     if (!items) return NULL;
     SCDisplay *display = find_display(items, display_id, error);
@@ -285,7 +299,8 @@ CGImageRef capture_display(uint32_t display_id, NSError **error) {
     return capture_filtered_image(filter, config, error);
 }
 
-CGImageRef capture_window(uint32_t window_id, NSError **error) {
+static CGImageRef sc_capture_window(uint32_t window_id,
+                                    NSError **error) API_AVAILABLE(macos(13.0)) {
     SCShareableContent *items = get_shareable_content(NO, NO, error);
     if (!items) return NULL;
     SCWindow *window;
@@ -311,4 +326,181 @@ CGImageRef capture_window(uint32_t window_id, NSError **error) {
     if (!config) return NULL;
     SCContentFilter *filter = [[SCContentFilter alloc] initWithDesktopIndependentWindow:window];
     return capture_filtered_image(filter, config, error);
+}
+
+// ===== CoreGraphics 路径（macOS 12 回退）=====
+// 这些 API 从 10.5/10.6 起可用；在新 SDK 下已标记 deprecated，但仍是 Monterey 上唯一的截图入口。
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+static NSArray *cg_list_displays(NSError **error) {
+    uint32_t count = 0;
+    if (CGGetOnlineDisplayList(0, NULL, &count) != kCGErrorSuccess || count == 0) {
+        *error = capture_error(@"Could not enumerate displays");
+        return nil;
+    }
+    CGDirectDisplayID *ids = calloc(count, sizeof(CGDirectDisplayID));
+    if (!ids) {
+        *error = capture_error(@"Could not allocate display list");
+        return nil;
+    }
+    CGError status = CGGetOnlineDisplayList(count, ids, &count);
+    if (status != kCGErrorSuccess) {
+        free(ids);
+        *error = capture_error(@"Could not enumerate displays");
+        return nil;
+    }
+    NSMutableArray *result = [NSMutableArray arrayWithCapacity:count];
+    for (uint32_t i = 0; i < count; i++) {
+        [result addObject:@{@"id": @(ids[i]), @"bounds": bounds(CGDisplayBounds(ids[i]))}];
+    }
+    free(ids);
+    return result;
+}
+
+static NSArray *cg_list_windows(NSError **error) {
+    NSArray *displays = cg_list_displays(error);
+    if (!displays) return nil;
+    CFArrayRef raw = CGWindowListCopyWindowInfo(
+        kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
+    if (!raw) {
+        *error = capture_error(@"Could not enumerate windows");
+        return nil;
+    }
+    NSArray *windows = CFBridgingRelease(raw);
+    NSMutableArray *result = [NSMutableArray array];
+    for (NSDictionary *info in windows) {
+        NSNumber *number = info[(id)kCGWindowNumber];
+        NSNumber *onscreen = info[(id)kCGWindowIsOnscreen];
+        if (!number || !onscreen.boolValue) continue;
+
+        CGRect frame = CGRectZero;
+        NSDictionary *frameDictionary = info[(id)kCGWindowBounds];
+        if (frameDictionary) {
+            CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)frameDictionary, &frame);
+        }
+        BOOL intersects = NO;
+        for (NSDictionary *display in displays) {
+            NSDictionary *value = display[@"bounds"];
+            CGRect displayFrame = CGRectMake([value[@"x"] doubleValue], [value[@"y"] doubleValue],
+                [value[@"width"] doubleValue], [value[@"height"] doubleValue]);
+            if (overlap(displayFrame, frame) > 0) { intersects = YES; break; }
+        }
+        if (!intersects) continue;
+
+        NSMutableDictionary *item = [@{
+            @"id": number,
+            @"bounds": bounds(frame),
+            @"windowLayer": info[(id)kCGWindowLayer] ?: @0,
+            @"isOnScreen": onscreen
+        } mutableCopy];
+        NSString *title = info[(id)kCGWindowName];
+        if (title.length) item[@"title"] = title;
+        NSNumber *pid = info[(id)kCGWindowOwnerPID];
+        if (pid) {
+            NSRunningApplication *app =
+                [NSRunningApplication runningApplicationWithProcessIdentifier:pid.intValue];
+            item[@"application"] = @{
+                @"processId": pid,
+                @"name": info[(id)kCGWindowOwnerName] ?: app.localizedName ?: @"",
+                @"bundleIdentifier": app.bundleIdentifier ?: @""
+            };
+        }
+        [result addObject:item];
+    }
+    return result;
+}
+
+static CGImageRef cg_capture_display(uint32_t display_id, NSError **error) {
+    CGImageRef image = CGDisplayCreateImage(display_id);
+    if (!image) {
+        *error = capture_error(@"Could not capture display. 请在系统设置中允许屏幕录制权限。");
+    }
+    return image;
+}
+
+static CGImageRef cg_capture_region(uint32_t display_id, CGRect region, NSError **error) {
+    CGRect displayFrame = CGDisplayBounds(display_id);
+    if (!CGRectContainsRect(displayFrame, region)) {
+        *error = capture_error(@"Screen region must be contained in the specified display");
+        return NULL;
+    }
+    CGImageRef full = CGDisplayCreateImage(display_id);
+    if (!full) {
+        *error = capture_error(@"Could not capture display. 请在系统设置中允许屏幕录制权限。");
+        return NULL;
+    }
+    CGDisplayModeRef mode = CGDisplayCopyDisplayMode(display_id);
+    double pointWidth = mode ? (double)CGDisplayModeGetWidth(mode) : 0;
+    double pixelWidth = mode ? (double)CGDisplayModeGetPixelWidth(mode) : 0;
+    if (mode) CGDisplayModeRelease(mode);
+    double scale = pointWidth > 0 && pixelWidth > 0 ? pixelWidth / pointWidth : 1.0;
+
+    // region 使用全局点坐标，先换算到显示器本地坐标，再乘以像素比例。
+    CGRect local = CGRectMake(region.origin.x - displayFrame.origin.x,
+        region.origin.y - displayFrame.origin.y, region.size.width, region.size.height);
+    CGRect pixelRect = CGRectMake(round(local.origin.x * scale), round(local.origin.y * scale),
+        round(local.size.width * scale), round(local.size.height * scale));
+    CGRect imageBounds = CGRectMake(0, 0, CGImageGetWidth(full), CGImageGetHeight(full));
+    pixelRect = CGRectIntersection(pixelRect, imageBounds);
+    if (CGRectIsNull(pixelRect) || pixelRect.size.width < 1 || pixelRect.size.height < 1) {
+        CGImageRelease(full);
+        *error = capture_error(@"Capture region is invalid");
+        return NULL;
+    }
+    CGImageRef cropped = CGImageCreateWithImageInRect(full, pixelRect);
+    CGImageRelease(full);
+    if (!cropped) {
+        *error = capture_error(@"Could not crop captured image");
+    }
+    return cropped;
+}
+
+static CGImageRef cg_capture_window(uint32_t window_id, NSError **error) {
+    CGImageRef image = CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow,
+        window_id, kCGWindowImageBoundsIgnoreFraming);
+    if (!image) {
+        *error = capture_error(@"Could not capture window. 请确认窗口仍然存在并已授予屏幕录制权限。");
+    }
+    return image;
+}
+
+#pragma clang diagnostic pop
+
+// ===== 入口：13+ 走 ScreenCaptureKit，12 走 CoreGraphics =====
+
+NSArray *list_displays(NSError **error) {
+    if (@available(macOS 13.0, *)) {
+        return sc_list_displays(error);
+    }
+    return cg_list_displays(error);
+}
+
+NSArray *list_windows(NSError **error) {
+    if (@available(macOS 13.0, *)) {
+        return sc_list_windows(error);
+    }
+    return cg_list_windows(error);
+}
+
+CGImageRef capture_region(uint32_t display_id, CGRect region, NSError **error) {
+    if (@available(macOS 13.0, *)) {
+        return sc_capture_region(display_id, region, error);
+    }
+    return cg_capture_region(display_id, region, error);
+}
+
+CGImageRef capture_display(uint32_t display_id, NSError **error) {
+    if (@available(macOS 13.0, *)) {
+        return sc_capture_display(display_id, error);
+    }
+    return cg_capture_display(display_id, error);
+}
+
+CGImageRef capture_window(uint32_t window_id, NSError **error) {
+    if (@available(macOS 13.0, *)) {
+        return sc_capture_window(window_id, error);
+    }
+    return cg_capture_window(window_id, error);
 }

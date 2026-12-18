@@ -199,7 +199,7 @@ export interface MacRegionOcrResult extends MacOcrResult {
 
 /** Capture global screen points within one display and recognize directly with Vision.
  * No PNG or image handle is returned. Capture failures have code ERR_SCREEN_CAPTURE.
- * Available on macOS 13+; invalid input and OCR errors reject without that code.
+ * Available on macOS 12+; invalid input and OCR errors reject without that code.
  */
 export declare function captureAndRecognizeMacText(
   displayId: number,

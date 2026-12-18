@@ -92,15 +92,16 @@ Windows uses `Arc<RawFrame>` and row copies for cropping; macOS uses retained
 finalizer releases the handle's image as a GC fallback. No global image registry
 or persistent capture session is used.
 
-The macOS native addon targets macOS 13.0 or later and returns PNG data in the
-same `{ png, width, height }` result shape on each supported version. This does
+The macOS native addon targets macOS 12.0 or later and returns PNG data in the
+same `{ png, width, height }` result shape on each supported version. macOS 13+
+uses ScreenCaptureKit; macOS 12 falls back to CoreGraphics capture. This does
 not by itself establish the minimum supported macOS version of the whole app.
 
 The addon also recognizes PNG input with `recognizeMacText` or `recognizeWindowsText`.
 All macOS OCR entry points always enable automatic language detection in Apple Vision,
 and accept an optional trailing `includeCharacters` boolean (default `false`) so only
 hover lookup computes per-character Vision bounding boxes.
-On macOS 13+, `captureAndRecognizeMacText(displayId, x, y, width, height, languages)`
+On macOS 12+, `captureAndRecognizeMacText(displayId, x, y, width, height, languages)`
 captures a region and passes its CGImage directly to Vision in one native task.
 Coordinates are global screen points contained in the specified display. It returns
 `{ observations, width, height }`, with image dimensions in pixels. No PNG or image
@@ -155,7 +156,8 @@ the same script to the local Electron executable.
 
 The macOS build requires a macOS SDK with the 15.2 rectangle capture API.
 Runtime availability checks select the appropriate capture path; deployment targets
-below 13.0 are unsupported. OCR runs on Node's worker pool and releases the decoded
+below 12.0 are unsupported. macOS 12 uses CoreGraphics capture while 13+ keeps the
+ScreenCaptureKit paths. OCR runs on Node's worker pool and releases the decoded
 CGImage before returning the recognition result.
 
 Run `node --test tests/native/ocr/macos-native.test.cjs` from the repository root
@@ -166,13 +168,13 @@ synthetic target and progress windows, checks one-shot region OCR, and verifies
 PNG OCR must recognize the captured target even
 after a progress window covers it on screen.
 Live capture tests require Screen Recording permission and
-`DICTOL_SCREEN_CAPTURE_INTEGRATION=1`; macOS 13, 14, and 15.2+ should each be
+`DICTOL_SCREEN_CAPTURE_INTEGRATION=1`; macOS 12, 13, 14, and 15.2+ should each be
 checked on their respective systems, including Retina and multiple displays.
 
 ### macOS migration validation
 
 The Objective-C migration has been built for arm64 and x64 with deployment target
-13.0. Both binaries weak-link `SCScreenshotManager`, and the build rejects
+12.0. Both binaries weak-link `SCScreenshotManager`, and the build rejects
 unguarded use of newer APIs. On the current macOS 27.2.1 host, live display/window
 listing, full-display capture, independent-window capture, region capture,
 and PNG export have passed.
@@ -180,7 +182,7 @@ The native frame-receiver test also checks incomplete-frame filtering, pixel
 ownership after the source buffer is changed/released, and late stream errors.
 This exercises the macOS 13 receiver on the current host, not the macOS 13 runtime.
 
-To run live acceptance tests on macOS 13, 14, and 15.2+ with Screen Recording access:
+To run live acceptance tests on macOS 12, 13, 14, and 15.2+ with Screen Recording access:
 
 ```sh
 DICTOL_SCREEN_CAPTURE_INTEGRATION=1 npm --prefix native/ocr test
@@ -189,5 +191,5 @@ DICTOL_SCREEN_CAPTURE_INTEGRATION=1 npm --prefix native/ocr test
 The permission preflight is advisory. If the system returns a TCC denial despite
 preflight reporting access, the live test must be rerun after correcting system
 permission; the denial does not count as a successful capture test.
-macOS 13/14 runtime acceptance and mixed-scale/multiple-display acceptance remain
+macOS 12/13/14 runtime acceptance and mixed-scale/multiple-display acceptance remain
 pending until those environments are available. x64 is build-verified only.

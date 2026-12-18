@@ -35,9 +35,10 @@ const includeDirectory = resolve(dirname(process.execPath), '../include/node')
 const archFlag = targetArch === 'arm64' ? 'arm64' : 'x86_64'
 const commonArgs = ['-isysroot', sdk, '-arch', archFlag, '-O2', '-Wall']
 // 部署目标决定最低运行版本；编译 SDK 仍需包含 15.2 的接口声明。
-const deploymentTarget = process.env.MACOSX_DEPLOYMENT_TARGET ?? '13.0'
-if (!/^\d+(\.\d+){0,2}$/.test(deploymentTarget) || Number(deploymentTarget.split('.')[0]) < 13) {
-  throw new Error('macOS Screen Capture requires a deployment target of 13.0 or later')
+// macOS 12 走 CoreGraphics 回退，13+ 继续使用 ScreenCaptureKit。
+const deploymentTarget = process.env.MACOSX_DEPLOYMENT_TARGET ?? '12.0'
+if (!/^\d+(\.\d+){0,2}$/.test(deploymentTarget) || Number(deploymentTarget.split('.')[0]) < 12) {
+  throw new Error('macOS Screen Capture requires a deployment target of 12.0 or later')
 }
 commonArgs.push(`-mmacosx-version-min=${deploymentTarget}`)
 
@@ -75,12 +76,15 @@ execFileSync(
     'dynamic_lookup',
     ...commonArgs,
     ...objects,
+    // ScreenCaptureKit 是 macOS 13+ 框架，弱链接后才能在 macOS 12 上加载 .node；
+    // 运行时由 @available 守卫，不会在 12 上调用这些符号。
+    '-weak_framework',
+    'ScreenCaptureKit',
     ...[
       'AppKit',
       'Foundation',
       'CoreGraphics',
       'QuartzCore',
-      'ScreenCaptureKit',
       'CoreMedia',
       'CoreVideo',
       'CoreImage',

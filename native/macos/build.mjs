@@ -38,7 +38,7 @@ const sdk = execFileSync('xcrun', ['--sdk', 'macosx', '--show-sdk-path'], {
 const includeDirectory = resolve(dirname(process.execPath), '../include/node')
 const archFlag = targetArch === 'arm64' ? 'arm64' : 'x86_64'
 const commonArgs = ['-isysroot', sdk, '-arch', archFlag, '-O2', '-Wall']
-const deploymentTarget = process.env.MACOSX_DEPLOYMENT_TARGET ?? '13.0'
+const deploymentTarget = process.env.MACOSX_DEPLOYMENT_TARGET ?? '12.0'
 commonArgs.push(`-mmacosx-version-min=${deploymentTarget}`)
 
 execFileSync(

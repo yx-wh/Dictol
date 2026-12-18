@@ -125,7 +125,7 @@ for (const platform of ['win32', 'darwin']) {
       const get = handlers.get('ocr:get-config')
       const save = handlers.get('ocr:save-config')
       if (platform === 'darwin') {
-        const defaults = { engine: 'system', recognitionMode: 'accurate' }
+        const defaults = { engine: 'system', recognitionMode: 'accurate', language: 'auto' }
         assert.deepEqual(get(sender), defaults)
         writeFileSync(
           configPath,
@@ -133,7 +133,7 @@ for (const platform of ['win32', 'darwin']) {
         )
         assert.deepEqual(get(sender), defaults)
         for (const recognitionMode of ['fast', 'accurate']) {
-          const config = { engine: 'system', recognitionMode }
+          const config = { engine: 'system', recognitionMode, language: 'auto' }
           assert.deepEqual(save(sender, config), config)
           assert.deepEqual(new AppConfigStore(configPath).load().ocr, config)
           assert.deepEqual(get(sender), config)

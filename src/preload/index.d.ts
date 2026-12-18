@@ -78,6 +78,7 @@ declare global {
     dictol: {
       platform: NodeJS.Platform
       capabilities: PlatformCapabilities
+      systemVersion: string
       mainWindowChromeMaterial: 'vibrancy' | 'mica' | null
       selectionExplanation: {
         show: (word: string) => void

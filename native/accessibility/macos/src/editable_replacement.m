@@ -538,9 +538,14 @@ static BOOL try_read_ax_selection_on_node(AXUIElementRef element,
             AXTextMarkerRef end = AXTextMarkerRangeCopyEndMarker(rawMarkerRange);
             BOOL nonCollapsed = start && end && !CFEqual(start, end);
             if (nonCollapsed) {
-                id orderedObj = copy_ax_param(element,
-                                              kAXTextMarkerRangeForUnorderedTextMarkersParameterizedAttribute,
-                                              (__bridge CFArrayRef)@[(__bridge id)start, (__bridge id)end]);
+                // kAXTextMarkerRangeForUnorderedTextMarkersParameterizedAttribute 是 macOS 14+；
+                // 12/13 使用原始 marker 范围，反向选区读不到文本时在下方交换 anchor/focus 重试。
+                id orderedObj = nil;
+                if (@available(macOS 14.0, *)) {
+                    orderedObj = copy_ax_param(
+                        element, kAXTextMarkerRangeForUnorderedTextMarkersParameterizedAttribute,
+                        (__bridge CFArrayRef)@[(__bridge id)start, (__bridge id)end]);
+                }
                 AXTextMarkerRangeRef targetRange =
                     (orderedObj && CFGetTypeID((__bridge CFTypeRef)orderedObj) == AXTextMarkerRangeGetTypeID())
                         ? (__bridge AXTextMarkerRangeRef)orderedObj
@@ -558,17 +563,43 @@ static BOOL try_read_ax_selection_on_node(AXUIElementRef element,
                     return YES;
                 }
                 NSString *markerText = dictol_clean_selected_text(ax_text_for_marker_range(element, targetRange));
+                // macOS 12/13 没有 UnorderedTextMarkers 排序 API：反向选区时原始 marker 范围的
+                // 方向与文档顺序相反，读不到文本；交换 anchor/focus 重试一次。
+                AXTextMarkerRangeRef reversedRange = NULL;
+                if (trim_whitespace(markerText).length == 0 && !orderedObj && start && end) {
+                    reversedRange = AXTextMarkerRangeCreate(NULL, end, start);
+                    if (reversedRange) {
+                        NSString *reversedText = dictol_clean_selected_text(
+                            ax_text_for_marker_range(element, reversedRange));
+                        if (trim_whitespace(reversedText).length > 0) {
+                            markerText = reversedText;
+                            targetRange = reversedRange;
+                        }
+                    }
+                }
+                if (markerText.length > (NSUInteger)(DICTOL_REPLACEMENT_MAX_TEXT_LENGTH + 1024)) {
+                    if (reversedRange) CFRelease(reversedRange);
+                    if (start) CFRelease(start);
+                    if (end) CFRelease(end);
+                    CFRelease(markerRangeAttr);
+                    if (outText) *outText = [@"" stringByPaddingToLength:DICTOL_REPLACEMENT_MAX_TEXT_LENGTH + 1
+                                                              withString:@"x"
+                                                         startingAtIndex:0];
+                    return YES;
+                }
                 if (trim_whitespace(markerText).length > 0) {
                     if (outText) *outText = markerText;
                     if (outAnchor) {
                         *outAnchor = anchor_for_marker_range(element, targetRange)
                                      ?: best_effort_element_anchor(element);
                     }
+                    if (reversedRange) CFRelease(reversedRange);
                     if (start) CFRelease(start);
                     if (end) CFRelease(end);
                     CFRelease(markerRangeAttr);
                     return YES;
                 }
+                if (reversedRange) CFRelease(reversedRange);
             }
             if (start) CFRelease(start);
             if (end) CFRelease(end);

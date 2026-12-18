@@ -64,16 +64,30 @@ for (const platform of ['win32', 'darwin']) {
       } else {
         const accurate = [
           null,
-          ['en-US', 'zh-Hans', 'zh-Hant', 'ja-JP', 'fr-FR', 'ko-KR', 'de-DE'],
+          [
+            'en-US',
+            'zh-Hans',
+            'zh-Hant',
+            'fr-FR',
+            'it-IT',
+            'de-DE',
+            'es-ES',
+            'pt-BR',
+            'ja-JP',
+            'ko-KR'
+          ],
           'accurate'
         ]
         await recognize({ engine: 'system', recognitionMode: 'fast' })
         await recognize({ engine: 'system', recognitionMode: 'accurate' })
+        await recognize({ engine: 'system', recognitionMode: 'accurate', language: 'zh-Hans' })
         assert.deepEqual(calls, [
           ['select'],
           [null, ['en-US', 'fr-FR', 'de-DE'], 'fast'],
           ['select'],
-          accurate
+          accurate,
+          ['select'],
+          [null, ['zh-Hans'], 'accurate']
         ])
       }
     } finally {
