@@ -35,6 +35,7 @@
 - [x] macOS 12 上 OCR 语言下拉隐藏系统不支持的日语、韩语（preload 暴露 `systemVersion`，`macOcrLanguageOptionsForVersion` 过滤）。
 - [x] macOS 12/13 反向选区：`AXTextMarkerRangeCreate` 读不到文本时交换 anchor/focus 重试（`accessibility.m`、`editable_replacement.m`）。
 - [x] 合并主线 PR #8（Hunspell 词形还原）：`binding.gyp` 的 `MACOSX_DEPLOYMENT_TARGET` 改由环境变量覆盖（默认 13.0，CI 传 12.0），CI 构建新增 `hunspell.node`。
+- [x] Hunspell 增加中文繁简/异体逐字组合（`getCharVariantForms`），支持 `hunspell_zh_CN` 词表；实测 `闲适`/`电脑`/`复制`/`繁體`/`頭髮` 等。
 
 ## 关键决策
 
