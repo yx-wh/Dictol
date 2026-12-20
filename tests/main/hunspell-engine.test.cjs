@@ -242,6 +242,20 @@ test('word-level CJK mappings stay ahead of character combinations', async (t) =
   assert.ok(forms.includes('复製'))
 })
 
+test('keeps more than sixteen CJK character combinations', async (t) => {
+  const { directory, add } = fixture(t)
+  add(
+    'zh',
+    'SET UTF-8\nLANG zh\nFLAG long\n',
+    '6\n复/Xx st:復\n复/Xx st:複\n制 st:製\n发/Xx st:發\n发/Xx st:髮\n着 st:著\n'
+  )
+  const { readHunspellSource, HunspellLexicon } = loadEngine()
+  const engine = new HunspellLexicon(await readHunspellSource(path.join(directory, 'zh.aff')))
+  const forms = engine.getBaseForms('复着发制')
+  assert.equal(forms.length, 35)
+  assert.ok(forms.includes('複著髮製'))
+})
+
 test('reduces inflected phrases token by token, like a phrasal verb', async (t) => {
   const { directory, add } = fixture(t)
   add('english', 'SET UTF-8\n', '3\nwent\tst:go\ngo\non\n')
