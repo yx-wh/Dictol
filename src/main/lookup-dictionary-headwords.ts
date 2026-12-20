@@ -1,4 +1,4 @@
-import { isHunspellWord, MAX_HUNSPELL_FORMS } from '../shared/hunspell'
+import { isHunspellQuery, MAX_HUNSPELL_FORMS } from '../shared/hunspell'
 import {
   DidxQueryService,
   exactMatchOrdinal,
@@ -29,7 +29,7 @@ async function resolveVariants(
   query: string,
   resolveBaseForms?: ResolveBaseForms
 ): Promise<string[]> {
-  if (!resolveBaseForms || !isHunspellWord(query)) return []
+  if (!resolveBaseForms || !isHunspellQuery(query)) return []
   return distinctVariants(query, await resolveBaseForms(query))
 }
 
