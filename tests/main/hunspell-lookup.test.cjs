@@ -160,7 +160,7 @@ test('a phrase query can resolve a phrasal verb headword', async () => {
   }
   const result = await lookupDictionaryHeadwords(indexes, 'went on', resolve)
   assert.equal(result.word, 'went on')
-  assert.deepEqual([...result.dictionaries], [[8, { exact: false, headwords: ['go on'] }]])
+  assert.deepEqual(navigationMatches(result), [[8, { exact: false, headwords: ['go on'] }]])
   assert.equal(await lookupDictionaryHeadwords(indexes, 'went on!', assert.fail), null)
 })
 
