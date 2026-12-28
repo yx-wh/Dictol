@@ -87,7 +87,6 @@ jobs:
           name: dictol-macos12-x64
           path: |
             dist/*.dmg
-            dist/*.zip
             dist/latest-mac.yml
           if-no-files-found: error
 
@@ -98,9 +97,9 @@ jobs:
           VERSION="$(node -p "require('./package.json').version")"
           TAG="macos12-v${VERSION}"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.dmg dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" dist/*.dmg --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" dist/*.dmg dist/*.zip \
+            gh release create "$TAG" dist/*.dmg \
               --repo "$GITHUB_REPOSITORY" \
               --title "macOS 12 x64 v${VERSION}" \
               --notes "针对 macOS 12 Monterey 的个人构建：Electron 43 + CoreGraphics 截图回退，保留截图翻译与 OCR。"
