@@ -215,7 +215,9 @@ function AiConfigDialog({
               }
             />
             <span className="block text-xs leading-5 text-muted-foreground">
-              API Key 使用系统安全存储加密。更换服务地址后需重新填写。
+              {window.dictol.platform === 'linux'
+                ? 'API Key 以明文保存在本机用户数据目录。更换服务地址后需重新填写。'
+                : 'API Key 使用系统安全存储加密。更换服务地址后需重新填写。'}
             </span>
           </label>
           <div className="space-y-1.5 text-sm">
