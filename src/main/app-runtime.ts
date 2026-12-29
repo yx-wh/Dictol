@@ -32,6 +32,7 @@ import { DictionaryIndexManager } from './dictionary-index-manager'
 import { DictionarySearchScope } from './dictionary-search-scope'
 import { WebServerManager } from './web-server-manager'
 import type { DictionaryLayout } from '../shared/dictionary-layout'
+import { getPlatformCapabilities } from '../shared/platform-capabilities'
 import {
   CLIPBOARD_TRANSLATION_SHORTCUT,
   LOOKUP_WORD_ON_SHORTCUT,
@@ -250,7 +251,9 @@ export class AppRuntime {
     this.adBlockService.initialize()
     this.initWindowManager()
     this.initSelectionHook(config)
-    this.actions.doubleCopyLookup.setEnabled(config.featureFlags.lookupOnDoubleCopy)
+    this.actions.doubleCopyLookup.setEnabled(
+      getPlatformCapabilities(process.platform).doubleCopy && config.featureFlags.lookupOnDoubleCopy
+    )
     this.registerGlobalShortCuts(config)
     this.initialized = true
   }
@@ -298,6 +301,11 @@ export class AppRuntime {
   }
 
   private registerOcrShortcuts(config: AppConfig): void {
+    if (!getPlatformCapabilities(process.platform).ocr) {
+      this.shortcutRegister.unregister(OCR_DICTIONARY_SHORTCUT)
+      this.shortcutRegister.unregister(OCR_AI_SHORTCUT)
+      return
+    }
     this.registerOcrShortcut(config, 'dictionary')
     this.registerOcrShortcut(config, 'ai')
   }
@@ -305,7 +313,7 @@ export class AppRuntime {
   private registerOcrShortcut(config: AppConfig, mode: OcrLookupMode): void {
     const command = mode === 'dictionary' ? OCR_DICTIONARY_SHORTCUT : OCR_AI_SHORTCUT
     this.shortcutRegister.unregister(command)
-    if (!config.shortcuts[command]) return
+    if (!getPlatformCapabilities(process.platform).ocr || !config.shortcuts[command]) return
     this.shortcutRegister.register(command, config.shortcuts[command], {
       handleShortcut: () => this.actions.explanation.lookupUnderCursor(mode)
     })
@@ -326,7 +334,11 @@ export class AppRuntime {
 
   private registerScreenshotTranslationShortcut(config: AppConfig): void {
     this.shortcutRegister.unregister(SCREENSHOT_TRANSLATION_SHORTCUT)
-    if (!config.shortcuts.screenshotTranslation) return
+    if (
+      !getPlatformCapabilities(process.platform).screenshotOcr ||
+      !config.shortcuts.screenshotTranslation
+    )
+      return
     this.shortcutRegister.register(
       SCREENSHOT_TRANSLATION_SHORTCUT,
       config.shortcuts.screenshotTranslation,
@@ -340,7 +352,8 @@ export class AppRuntime {
 
   private registerSilentOcrShortcut(config: AppConfig): void {
     this.shortcutRegister.unregister(SILENT_OCR_SHORTCUT)
-    if (!config.shortcuts.silentOcr) return
+    if (!getPlatformCapabilities(process.platform).screenshotOcr || !config.shortcuts.silentOcr)
+      return
     this.shortcutRegister.register(SILENT_OCR_SHORTCUT, config.shortcuts.silentOcr, {
       handleShortcut: () => this.actions.screenshotOcr.toggle('clipboard')
     })
@@ -366,7 +379,11 @@ export class AppRuntime {
 
   private registerReplaceEditableSelectionShortcut(config: AppConfig): boolean {
     this.shortcutRegister.unregister(REPLACE_EDITABLE_SELECTION_SHORTCUT)
-    if (!config.shortcuts.replaceEditableSelection) return false
+    if (
+      !getPlatformCapabilities(process.platform).editableReplacement ||
+      !config.shortcuts.replaceEditableSelection
+    )
+      return false
     return this.shortcutRegister.register(
       REPLACE_EDITABLE_SELECTION_SHORTCUT,
       config.shortcuts.replaceEditableSelection,
@@ -436,7 +453,9 @@ export class AppRuntime {
     this.shortcutRegister.unregister(REPLACE_EDITABLE_SELECTION_SHORTCUT)
     const config = this.appConfig.load()
     this.initSelectionHook(config)
-    this.actions.doubleCopyLookup.setEnabled(config.featureFlags.lookupOnDoubleCopy)
+    this.actions.doubleCopyLookup.setEnabled(
+      getPlatformCapabilities(process.platform).doubleCopy && config.featureFlags.lookupOnDoubleCopy
+    )
     this.registerGlobalShortCuts(config)
   }
 

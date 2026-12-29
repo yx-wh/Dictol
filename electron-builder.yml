@@ -73,6 +73,130 @@ extraResources:
     to: sqlite-simple
   - from: native/hunspell/licenses
     to: licenses/hunspell
+linux:
+  executableName: dictol
+  icon: build/icon.png
+  category: Utility
+  maintainer: 'yx-wh <yx-wh@users.noreply.github.com>'
+  syncDesktopName: true
+  executableArgs:
+    - --ozone-platform=x11
+  desktop:
+    entry:
+      MimeType: x-scheme-handler/dictol;
+  electronLanguages:
+    - en-US
+    - zh-CN
+    - zh-TW
+  files:
+    - out/**
+    - '!out/main/chunks/mac-*.js'
+    - resources/**
+    - '!resources/system-translation/**'
+    - '!resources/ecdict/**'
+    - '!resources/sqlite-simple/**'
+    - '!**/.vscode/*'
+    - '!src/*'
+    - '!electron.vite.config.{js,ts,mjs,cjs}'
+    - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+    - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+    - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+    - '!Dictionaries/**'
+    - '!dictionaries/**'
+    - '!benchmarks/**'
+    - '!docs/**'
+    - '!native/**'
+    - '!scripts/**'
+    - '!node_modules/**/*.map'
+    - '!node_modules/**/*.{ts,tsx,mts,cts}'
+    # ELD's used model is already bundled into the main process.
+    - '!node_modules/eld/**'
+    - '!node_modules/@dictol/mdict-native/{src,target,test,node_modules,docs}/**'
+    - '!node_modules/@dictol/mdict-native/{Cargo.lock,Cargo.toml,README.md,build.rs,build.mjs,index.d.ts,package-lock.json}'
+    - '!node_modules/@dictol/mdict-native/*.node'
+    - '!node_modules/@dictol/hunspell-native/{src,target,vendor}/**'
+    - '!node_modules/@dictol/hunspell-native/{build.mjs,index.d.ts}'
+    - '!node_modules/@dictol/macos-native/{src,target,node_modules}/**'
+    - '!node_modules/@dictol/macos-native/{build.mjs,README.md,index.d.ts}'
+    - '!node_modules/@dictol/macos-native/prebuilds/**'
+    - '!node_modules/@dictol/accessibility-native/{macos,windows,target,test,node_modules}/**'
+    - '!node_modules/@dictol/accessibility-native/prebuilds/**'
+    - '!node_modules/@dictol/ocr-native/{macos,windows,target,test,node_modules}/**'
+    - '!node_modules/@dictol/ocr-native/prebuilds/**'
+    - '!node_modules/adblock-rs/Cargo.lock'
+    - '!node_modules/adblock-rs/Cargo.toml'
+    - '!node_modules/adblock-rs/CHANGELOG.md'
+    - '!node_modules/adblock-rs/README.md'
+    - '!node_modules/adblock-rs/SECURITY.md'
+    - '!node_modules/adblock-rs/benches/**'
+    - '!node_modules/adblock-rs/fuzz/**'
+    - '!node_modules/adblock-rs/src/**'
+    - '!node_modules/adblock-rs/target/**'
+    - '!node_modules/adblock-rs/rust-toolchain.toml'
+    - '!node_modules/adblock-rs/rustfmt.toml'
+    - '!node_modules/adblock-rs/js/artifacts.json'
+    - '!node_modules/adblock-rs/js/Cargo.toml'
+    - '!node_modules/adblock-rs/js/example.mjs'
+    - '!node_modules/adblock-rs/js/src/**'
+    - '!node_modules/adblock-rs/js/test/**'
+    - '!node_modules/@dictol/mdict-native/prebuilds/darwin-*/**'
+    - '!node_modules/@dictol/mdict-native/prebuilds/win32-*/**'
+    - '!node_modules/@dictol/mdict-native/prebuilds/linux-arm64/**'
+    - '!node_modules/@dictol/hunspell-native/prebuilds/darwin-*/**'
+    - '!node_modules/@dictol/hunspell-native/prebuilds/win32-*/**'
+    - '!node_modules/@dictol/hunspell-native/prebuilds/linux-arm64/**'
+    # The production main-process bundle contains the used Drizzle modules.
+    - '!node_modules/drizzle-orm/**'
+    - '!node_modules/better-sqlite3/{deps,src}/**'
+    - '!node_modules/better-sqlite3/prebuilds/darwin*.node'
+    - '!node_modules/better-sqlite3/prebuilds/win32*.node'
+    - '!node_modules/better-sqlite3/prebuilds/linux-arm64.node'
+    - '!node_modules/better-sqlite3/prebuilds/linuxmusl*.node'
+    - '!node_modules/selection-hook/{build,docs,src}/**'
+    - '!node_modules/selection-hook/prebuilds/darwin*/**'
+    - '!node_modules/selection-hook/prebuilds/win32*/**'
+    - '!node_modules/selection-hook/prebuilds/linux-arm64/**'
+    - '!node_modules/exceljs/dist/**'
+    - '!node_modules/@img/sharp-darwin-*/**'
+    - '!node_modules/@img/sharp-libvips-darwin-*/**'
+    - '!node_modules/@img/sharp-win32-*/**'
+    - '!node_modules/@img/sharp-libvips-win32-*/**'
+    - '!node_modules/@img/sharp-linux-arm*/**'
+    - '!node_modules/@img/sharp-libvips-linux-arm*/**'
+    - '!node_modules/@img/sharp-linux-ppc64/**'
+    - '!node_modules/@img/sharp-libvips-linux-ppc64/**'
+    - '!node_modules/@img/sharp-linux-riscv64/**'
+    - '!node_modules/@img/sharp-libvips-linux-riscv64/**'
+    - '!node_modules/@img/sharp-linux-s390x/**'
+    - '!node_modules/@img/sharp-libvips-linux-s390x/**'
+    - '!node_modules/@img/sharp-linuxmusl-*/**'
+    - '!node_modules/@img/sharp-libvips-linuxmusl-*/**'
+    - '!node_modules/@img/sharp-wasm32/**'
+    - node_modules/@img/sharp-linux-x64/**
+    - node_modules/@img/sharp-libvips-linux-x64/**
+  target:
+    - deb
+deb:
+  packageCategory: utils
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - libevdev2
+    - libwayland-client0
+    - libxfixes3
+    - libx11-6
+    - libasound2
+    - libgbm1
+    - libstdc++6
+  recommends:
+    - fonts-noto-cjk
 win:
   executableName: dictol
   icon: build/icon.ico

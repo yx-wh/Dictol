@@ -54,6 +54,7 @@ import type {
   UpdateDictionaryNoteContentRequest
 } from '../shared/dictionary-note'
 import type { WebServerConfig, WebServerStatus } from '../shared/web-server'
+import type { PlatformCapabilities } from '../shared/platform-capabilities'
 
 declare global {
   interface Window {
@@ -76,6 +77,7 @@ declare global {
     }
     dictol: {
       platform: NodeJS.Platform
+      capabilities: PlatformCapabilities
       mainWindowChromeMaterial: 'vibrancy' | 'mica' | null
       selectionExplanation: {
         show: (word: string) => void

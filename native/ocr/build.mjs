@@ -64,6 +64,8 @@ if (target.endsWith('-apple-darwin')) {
   const arch = target.startsWith('aarch64-') ? 'arm64' : 'x64'
   buildProject('macos', target)
   copyBuild(join(packageRoot, 'macos', `dictol-screen-capture.darwin-${arch}.node`), 'darwin', arch)
+} else if (target.endsWith('-linux-gnu')) {
+  console.log('Skipping Screen Capture/OCR native addon on Linux; using JS fallback.')
 } else {
   buildProject('windows', target)
   copyBuild(

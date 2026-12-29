@@ -15,6 +15,7 @@ export class OcrController extends BaseController {
 
   private readonly saveConfig = (event: IpcMainInvokeEvent, request: unknown): OcrConfig | null => {
     if (this.runtime.mainWindow?.webContents.id !== event.sender.id) return null
+    if (process.platform === 'linux') throw new Error('当前平台暂不支持 OCR 设置。')
     let ocr: OcrConfig
     if (process.platform === 'darwin') {
       if (!isMacOcrConfig(request)) throw new Error('OCR 设置格式无效。')

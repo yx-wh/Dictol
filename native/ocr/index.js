@@ -1,5 +1,29 @@
 if (!['darwin', 'win32'].includes(process.platform)) {
-  module.exports = {}
+  const unsupported = async () => {
+    throw new Error('当前平台暂不支持系统 OCR 截图。')
+  }
+  module.exports = {
+    listShareableDisplays: async () => [],
+    listShareableWindows: async () => [],
+    getPermissionStatus: () => 'not-required',
+    openPermissionSettings: async () => {
+      throw new Error('当前平台暂不支持打开屏幕录制权限设置。')
+    },
+    captureScreenRegion: unsupported,
+    captureDisplay: unsupported,
+    captureWindow: unsupported,
+    captureMacOcrImage: unsupported,
+    captureWindowsOcrImage: unsupported,
+    selectMacScreenshotRegion: unsupported,
+    selectWindowsScreenshotRegion: unsupported,
+    cancelScreenshotRegion: () => undefined,
+    recognizeMacText: unsupported,
+    recognizeWindowsText: unsupported,
+    captureAndRecognizeMacText: unsupported,
+    captureAndRecognizeWindowsText: unsupported,
+    getWindowsDisplayBoundsAtPoint: unsupported,
+    chineseWordRange: () => null
+  }
 } else {
   const addonPath = `./prebuilds/${process.platform}-${process.arch}/ocr.node`
   const addon = require(addonPath)

@@ -86,6 +86,18 @@ test('Windows native dependencies compile without signing configuration', async 
   )
 })
 
+test('Linux native dependencies compile without macOS helper', async () => {
+  host('linux')
+  await runScript('build-native-dependencies', ['--platform', 'linux', '--arch', 'x64'])
+  assert.deepEqual(
+    calls.map((call) => call.args),
+    [
+      ['run', 'native:build', '--', '--target', 'x86_64-unknown-linux-gnu'],
+      ['run', 'adblock:build', '--', '--target', 'x86_64-unknown-linux-gnu']
+    ]
+  )
+})
+
 for (const [arch, target] of [
   ['x64', 'x86_64-apple-darwin'],
   ['arm64', 'aarch64-apple-darwin']
@@ -149,10 +161,25 @@ for (const arch of ['x64', 'arm64']) {
   })
 }
 
+test('Linux full build compiles native dependencies and packages x64', async () => {
+  host('linux')
+  await runScript('build-linux', ['--dir', '--publish', 'never'])
+  assert.deepEqual(
+    calls.map((call) => call.args),
+    [
+      ['run', 'build:native', '--', '--platform', 'linux', '--arch', 'x64'],
+      ['run', 'build'],
+      ['--linux', '--x64', '--dir', '--publish', 'never']
+    ]
+  )
+  assert.equal(calls[2].program, 'cli.js')
+})
+
 for (const [platform, arch, system] of [
   ['win', 'x64', 'win32'],
   ['mac', 'x64', 'darwin'],
-  ['mac', 'arm64', 'darwin']
+  ['mac', 'arm64', 'darwin'],
+  ['linux', 'x64', 'linux']
 ]) {
   test(`${platform} ${arch} split packaging skips native compilation and forwards --dir`, async () => {
     host(system, arch)
@@ -206,6 +233,7 @@ test('invalid targets and cross-host builds fail before spawning commands', () =
   host('darwin')
   assert.throws(() => buildApplication('win', 'x64'), /Windows builds must run/)
   assert.throws(() => getNativeBuildTarget('x86_64-pc-windows-msvc'), /Windows builds must run/)
+  assert.throws(() => getBuildTarget('linux', 'x64'), /Linux builds must run on linux/)
   assert.deepEqual(calls, [])
 })
 
@@ -249,6 +277,8 @@ test('native target defaults follow the supported host architecture', () => {
   assert.equal(getNativeBuildTarget(), 'aarch64-apple-darwin')
   host('darwin', 'x64')
   assert.equal(getNativeBuildTarget(), 'x86_64-apple-darwin')
+  host('linux', 'x64')
+  assert.equal(getNativeBuildTarget(), 'x86_64-unknown-linux-gnu')
 })
 
 test('unknown and incomplete packaging options fail before spawning commands', async () => {

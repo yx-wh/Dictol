@@ -1,6 +1,7 @@
 import { readAccessibleSelection } from '@dictol/accessibility-native'
 import type { Point, TextSelectionData } from 'selection-hook'
 import { sentenceContextAt, type OcrSelection } from '../ocr/ocr-text'
+import { getPlatformCapabilities } from '../../shared/platform-capabilities'
 
 const normalizeSelection = (text: string): string => text.replace(/\r\n?/g, '\n').trim()
 
@@ -30,6 +31,7 @@ async function readSelectionContext(
   points: Point[],
   expectedProgram?: string
 ): Promise<OcrSelection | undefined> {
+  if (!getPlatformCapabilities(process.platform).accessibilityContext) return undefined
   const startedAt = performance.now()
   let failure: string | undefined = 'selection-unavailable'
   let timeout: ReturnType<typeof setTimeout> | undefined

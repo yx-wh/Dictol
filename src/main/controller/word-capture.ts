@@ -17,6 +17,7 @@ import {
   OCR_DICTIONARY_SHORTCUT
 } from '../../shared/shortcuts'
 import type { AppConfig } from '../app-config'
+import { getPlatformCapabilities } from '../../shared/platform-capabilities'
 import { BaseController } from './base-controller'
 
 export type WordCaptureStatus = {
@@ -220,6 +221,9 @@ export class WordCaptureController extends BaseController {
   ): WordCaptureShortcutResult | null => {
     if (!this.acceptsSender(event.sender)) return null
     if (typeof enabled !== 'boolean') throw new Error('无效的双按复制设置。')
+    if (enabled && !getPlatformCapabilities(process.platform).doubleCopy) {
+      return { ok: false, status: this.createStatus(), error: '当前平台暂不支持双按复制。' }
+    }
 
     const previous = this.runtime.appConfig.load()
     try {
@@ -323,6 +327,9 @@ export class WordCaptureController extends BaseController {
       shortcut.length > 64
     ) {
       return { ok: false, status: this.createStatus(), error: '无效的悬停取词快捷键。' }
+    }
+    if (!getPlatformCapabilities(process.platform).ocr) {
+      return { ok: false, status: this.createStatus(), error: '当前平台暂不支持悬停取词。' }
     }
     const normalized = shortcut.trim()
     const previous = this.runtime.appConfig.load()

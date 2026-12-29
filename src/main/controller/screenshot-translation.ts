@@ -4,6 +4,7 @@ import type {
   ScreenshotTranslationStatus
 } from '../../shared/translation'
 import { SCREENSHOT_TRANSLATION_SHORTCUT } from '../../shared/shortcuts'
+import { getPlatformCapabilities } from '../../shared/platform-capabilities'
 import { BaseController } from './base-controller'
 
 export class ScreenshotTranslationController extends BaseController {
@@ -34,6 +35,9 @@ export class ScreenshotTranslationController extends BaseController {
     if (!this.acceptsSender(event.sender)) return null
     if (typeof shortcut !== 'string' || shortcut.length > 64)
       return { ok: false, status: this.status(), error: '无效的截图翻译快捷键。' }
+    if (!getPlatformCapabilities(process.platform).screenshotOcr) {
+      return { ok: false, status: this.status(), error: '当前平台暂不支持截图翻译。' }
+    }
     const normalized = shortcut.trim()
     const previous = this.runtime.appConfig.load()
     if (

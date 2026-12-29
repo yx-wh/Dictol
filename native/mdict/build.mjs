@@ -17,7 +17,8 @@ if (targetIndex >= 0 && (!explicitTarget || explicitTarget.startsWith('--'))) {
 const targets = {
   'x86_64-apple-darwin': { directory: 'darwin-x64', suffix: 'darwin-x64' },
   'aarch64-apple-darwin': { directory: 'darwin-arm64', suffix: 'darwin-arm64' },
-  'x86_64-pc-windows-msvc': { directory: 'win32-x64', suffix: 'win32-x64-msvc' }
+  'x86_64-pc-windows-msvc': { directory: 'win32-x64', suffix: 'win32-x64-msvc' },
+  'x86_64-unknown-linux-gnu': { directory: 'linux-x64', suffix: 'linux-x64-gnu' }
 }
 const rustTarget = getNativeBuildTarget(explicitTarget)
 const output = targets[rustTarget]

@@ -3,7 +3,7 @@ import {
   selectWindowsScreenshotRegion,
   type CaptureBounds
 } from '@dictol/ocr-native'
-import { windowsOcrLanguage, type OcrConfig } from '../../shared/ocr-settings'
+import { isWindowsOcrConfig, windowsOcrLanguage, type OcrConfig } from '../../shared/ocr-settings'
 import { macOcrLanguages } from './mac-ocr-languages'
 import { screenshotTranslationText } from './ocr-translation'
 
@@ -32,6 +32,7 @@ export async function selectScreenshotRegion(
       dispose: () => selected.image.dispose()
     }
   }
+  if (!isWindowsOcrConfig(config)) throw new Error('当前平台暂不支持截图 OCR。')
   const language = windowsOcrLanguage(config)
   const selected = await selectWindowsScreenshotRegion(config.captureEngine)
   if (!selected) return null

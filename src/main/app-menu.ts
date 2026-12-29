@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron'
 
 import type { AppMenuAction } from '../shared/app-menu'
+import { getPlatformCapabilities } from '../shared/platform-capabilities'
 import type { AppRuntime } from './app-runtime'
 import { parseDictionaryEntryUrl } from './dictionary-entry-url'
 
@@ -25,6 +26,7 @@ export function installAppMenu(runtime: AppRuntime): void {
     click: () => send(action)
   })
   const isMac = process.platform === 'darwin'
+  const capabilities = getPlatformCapabilities(process.platform)
   const switchDictionaryItem = (
     label: string,
     accelerator: string,
@@ -144,19 +146,27 @@ export function installAppMenu(runtime: AppRuntime): void {
     {
       label: '功能',
       submenu: [
-        {
-          label: '截图翻译',
-          click: () => void runtime.actions.screenshotOcr.toggle('translation')
-        },
+        ...(capabilities.screenshotOcr
+          ? [
+              {
+                label: '截图翻译',
+                click: () => void runtime.actions.screenshotOcr.toggle('translation')
+              }
+            ]
+          : []),
         {
           label: '翻译剪贴板内容',
           click: () => void runtime.actions.clipboardTranslation.translateFromClipboard()
         },
-        { type: 'separator' },
-        {
-          label: '静默 OCR',
-          click: () => void runtime.actions.screenshotOcr.toggle('clipboard')
-        }
+        ...(capabilities.screenshotOcr
+          ? [
+              { type: 'separator' as const },
+              {
+                label: '静默 OCR',
+                click: () => void runtime.actions.screenshotOcr.toggle('clipboard')
+              }
+            ]
+          : [])
       ]
     },
     {

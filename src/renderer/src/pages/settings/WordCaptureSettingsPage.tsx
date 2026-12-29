@@ -40,6 +40,7 @@ type WordCaptureStatus = Awaited<ReturnType<typeof window.dictol.wordCapture.get
 
 export function WordCaptureSettingsPage(): React.JSX.Element {
   const queryClient = useQueryClient()
+  const capabilities = window.dictol.capabilities
   const captureStatusQuery = useWordCaptureStatus()
   const captureStatus = captureStatusQuery.data
   const doubleCopyMutation = useSetDoubleCopyEnabled()
@@ -189,12 +190,19 @@ export function WordCaptureSettingsPage(): React.JSX.Element {
                 {selectionGroupError}
               </p>
             )}
-            <SettingsRow label={doubleCopyLabel} description="单词优先查取词组，多词直接翻译">
+            <SettingsRow
+              label={doubleCopyLabel}
+              description={
+                capabilities.doubleCopy
+                  ? '单词优先查取词组，多词直接翻译'
+                  : '当前平台暂不支持双按复制'
+              }
+            >
               <Switch
                 aria-label={doubleCopyLabel}
                 aria-describedby={doubleCopyError ? 'double-copy-error' : undefined}
-                checked={captureStatus.lookupOnDoubleCopy}
-                disabled={doubleCopyMutation.isPending}
+                checked={capabilities.doubleCopy && captureStatus.lookupOnDoubleCopy}
+                disabled={!capabilities.doubleCopy || doubleCopyMutation.isPending}
                 onCheckedChange={(enabled) => doubleCopyMutation.mutate(enabled)}
               />
             </SettingsRow>
@@ -261,7 +269,11 @@ export function WordCaptureSettingsPage(): React.JSX.Element {
               <SettingsRow
                 className="pl-8"
                 label="排除程序"
-                description="在这些程序中选择文字时，不会显示划词工具栏"
+                description={
+                  captureStatus.limitation?.includes('Wayland')
+                    ? 'Wayland 会话下程序排除列表不生效'
+                    : '在这些程序中选择文字时，不会显示划词工具栏'
+                }
               >
                 <Dialog>
                   <DialogTrigger asChild>

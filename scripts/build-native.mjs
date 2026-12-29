@@ -63,14 +63,42 @@ const verifyWindowsX64Binding = (directory) => {
   console.log(`Verified Windows x64 native binding exports (${size} bytes)`)
 }
 
+const verifyLinuxX64Binding = (directory) => {
+  const binaryPath = join(
+    directory,
+    'prebuilds',
+    'linux-x64',
+    'dictol-mdict-node.linux-x64-gnu.node'
+  )
+  const binary = readFileSync(binaryPath)
+  if (binary.toString('hex', 0, 4) !== '7f454c46') {
+    throw new Error(`Linux x64 native binding is not an ELF binary: ${binaryPath}`)
+  }
+  const requiredExports = ['Mdx', 'Mdd', 'MddList', 'DidxIndex', 'Ld2', 'hashFile']
+  const missingExports = requiredExports.filter((name) => !binary.includes(Buffer.from(name)))
+  if (missingExports.length > 0) {
+    throw new Error(
+      `Linux x64 native binding is stale or incompatible: missing ${missingExports.join(', ')}`
+    )
+  }
+  console.log(`Verified Linux x64 native binding exports (${binary.length} bytes)`)
+}
+
 runNpm(['--prefix', join(root, 'native', 'mdict'), 'run', 'build', '--', '--target', target], {
   cwd: root,
   stdio: 'inherit'
 })
 if (target === 'x86_64-pc-windows-msvc') verifyWindowsX64Binding(join(root, 'native', 'mdict'))
+if (target === 'x86_64-unknown-linux-gnu') verifyLinuxX64Binding(join(root, 'native', 'mdict'))
 
 const projects = ['accessibility', 'ocr', 'hunspell']
 if (target.endsWith('-apple-darwin')) projects.push('macos')
+if (target.endsWith('-linux-gnu')) {
+  for (const project of ['accessibility', 'ocr']) {
+    const index = projects.indexOf(project)
+    if (index >= 0) projects.splice(index, 1)
+  }
+}
 for (const project of projects) {
   execFileSync(process.execPath, [join(root, 'native', project, 'build.mjs'), '--target', target], {
     cwd: root,

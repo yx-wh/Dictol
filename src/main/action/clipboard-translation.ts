@@ -3,6 +3,7 @@ import { clipboard, screen, type ClipboardItem, type Point } from 'electron'
 import sharp from 'sharp'
 import { windowsOcrLanguage, type OcrConfig } from '../../shared/ocr-settings'
 import { TRANSLATION_MAX_TEXT_LENGTH } from '../../shared/translation'
+import { getPlatformCapabilities } from '../../shared/platform-capabilities'
 import type { AppRuntime } from '../app-runtime'
 import { macOcrLanguages } from '../ocr/mac-ocr-languages'
 import { OcrStatusWindow } from '../ocr/ocr-status-window'
@@ -69,6 +70,10 @@ export class ClipboardTranslationAction {
     requestId: number,
     anchor: Point
   ): Promise<void> {
+    if (!getPlatformCapabilities(process.platform).ocr) {
+      this.showMessage(requestId, anchor, '当前平台暂不支持图片 OCR 翻译。')
+      return
+    }
     let png: Buffer
     try {
       png = await readPng(item, type)
@@ -118,9 +123,17 @@ async function readPng(item: ClipboardItem, type: ImageType): Promise<Buffer> {
 }
 
 async function recognizeText(png: Buffer, config: OcrConfig): Promise<string> {
-  const result =
-    'recognitionMode' in config
-      ? await recognizeMacText(png, macOcrLanguages(config.recognitionMode), config.recognitionMode)
-      : await recognizeWindowsText(png, windowsOcrLanguage(config))
+  let result
+  if ('recognitionMode' in config) {
+    result = await recognizeMacText(
+      png,
+      macOcrLanguages(config.recognitionMode),
+      config.recognitionMode
+    )
+  } else if ('language' in config) {
+    result = await recognizeWindowsText(png, windowsOcrLanguage(config))
+  } else {
+    throw new Error('当前平台暂不支持图片 OCR。')
+  }
   return screenshotTranslationText(result.observations).slice(0, TRANSLATION_MAX_TEXT_LENGTH)
 }

@@ -42,6 +42,7 @@ export function KeyboardSettingsPage(): React.JSX.Element {
 }
 
 function GlobalShortcutSettings(): React.JSX.Element {
+  const capabilities = window.dictol.capabilities
   const keyboardStatusQuery = useKeyboardShortcutStatus()
   const status = keyboardStatusQuery.data
   const captureStatusQuery = useWordCaptureStatus()
@@ -251,7 +252,7 @@ function GlobalShortcutSettings(): React.JSX.Element {
             {captureShortcutError}
           </p>
         )}
-        {captureStatus && (
+        {captureStatus && capabilities.ocr && (
           <>
             <SettingsRow
               label="悬停查词"
@@ -327,7 +328,7 @@ function GlobalShortcutSettings(): React.JSX.Element {
             {selectionShortcutMessage}
           </p>
         )}
-        {screenshotStatus && (
+        {capabilities.screenshotOcr && screenshotStatus && (
           <SettingsRow
             label="截图翻译"
             description={
@@ -347,7 +348,7 @@ function GlobalShortcutSettings(): React.JSX.Element {
             />
           </SettingsRow>
         )}
-        {screenshotStatusMessage && (
+        {capabilities.screenshotOcr && screenshotStatusMessage && (
           <p
             className="border-b border-border bg-card px-4 py-2 text-xs text-destructive last:border-b-0"
             role="alert"
@@ -355,7 +356,7 @@ function GlobalShortcutSettings(): React.JSX.Element {
             {screenshotStatusMessage}
           </p>
         )}
-        {silentOcrStatus && (
+        {capabilities.screenshotOcr && silentOcrStatus && (
           <SettingsRow
             label="静默 OCR"
             description={
@@ -375,7 +376,7 @@ function GlobalShortcutSettings(): React.JSX.Element {
             />
           </SettingsRow>
         )}
-        {silentOcrStatusMessage && (
+        {capabilities.screenshotOcr && silentOcrStatusMessage && (
           <p
             className="border-b border-border bg-card px-4 py-2 text-xs text-destructive last:border-b-0"
             role="alert"

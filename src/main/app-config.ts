@@ -9,6 +9,7 @@ import type { ThemeMode } from '../shared/theme-mode'
 import type { TtsConfig } from '../shared/tts'
 import {
   isOcrRecognitionMode,
+  type LinuxOcrConfig,
   type MacOcrConfig,
   type OcrConfig,
   type WindowsOcrConfig
@@ -68,9 +69,15 @@ const DEFAULT_WINDOWS_OCR_CONFIG: WindowsOcrConfig = {
   language: 'system',
   captureEngine: 'gdi'
 }
+const DEFAULT_LINUX_OCR_CONFIG: LinuxOcrConfig = { engine: 'system' }
 
 const DEFAULT_CONFIG: AppConfig = {
-  ocr: process.platform === 'darwin' ? DEFAULT_MAC_OCR_CONFIG : DEFAULT_WINDOWS_OCR_CONFIG,
+  ocr:
+    process.platform === 'darwin'
+      ? DEFAULT_MAC_OCR_CONFIG
+      : process.platform === 'win32'
+        ? DEFAULT_WINDOWS_OCR_CONFIG
+        : DEFAULT_LINUX_OCR_CONFIG,
   themeMode: 'auto',
   aggregateLayout: 'vertical',
   dictionaryLayout: 'single',
@@ -84,8 +91,8 @@ const DEFAULT_CONFIG: AppConfig = {
     lookupWordOnShortcut: 'Alt+D',
     translateSelection: 'Alt+Shift+T',
     showMainWindow: 'CommandOrControl+Alt+D',
-    ocrDictionary: 'Alt+S',
-    ocrAi: 'Alt+T',
+    ocrDictionary: process.platform === 'linux' ? '' : 'Alt+S',
+    ocrAi: process.platform === 'linux' ? '' : 'Alt+T',
     screenshotTranslation: process.platform === 'darwin' ? 'Alt+R' : '',
     silentOcr: '',
     clipboardTranslation: '',
@@ -271,7 +278,7 @@ function parseConfig(value: unknown): AppConfig {
           }
         : process.platform === 'win32'
           ? { ...DEFAULT_WINDOWS_OCR_CONFIG, ...windowsOcr }
-          : { ...DEFAULT_WINDOWS_OCR_CONFIG },
+          : { ...DEFAULT_LINUX_OCR_CONFIG },
     themeMode:
       candidate.themeMode === 'light' || candidate.themeMode === 'dark'
         ? candidate.themeMode

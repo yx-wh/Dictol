@@ -8,7 +8,7 @@ const root = join(import.meta.dirname, '..')
 
 export default function stageSharpNative(context) {
   const platform = context.electronPlatformName
-  if (platform !== 'darwin' && platform !== 'win32')
+  if (platform !== 'darwin' && platform !== 'win32' && platform !== 'linux')
     throw new Error(`Unsupported package platform: ${platform}`)
   const arch =
     context.arch === 1 || context.arch === 'x64'
@@ -17,7 +17,7 @@ export default function stageSharpNative(context) {
         ? 'arm64'
         : String(context.arch)
   const target = `${platform}-${arch}`
-  if (!['darwin-x64', 'darwin-arm64', 'win32-x64'].includes(target)) {
+  if (!['darwin-x64', 'darwin-arm64', 'win32-x64', 'linux-x64', 'linux-arm64'].includes(target)) {
     throw new Error(`Unsupported sharp package target: ${target}`)
   }
 

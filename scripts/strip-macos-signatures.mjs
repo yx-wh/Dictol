@@ -32,11 +32,15 @@ function collectCandidates(root) {
   return { bundles, files }
 }
 
-function targetDarwinArch(context) {
+function packageArch(context, platformLabel) {
   // builder-util's Arch enum is ia32=0, x64=1, armv7l=2, arm64=3.
   if (context.arch === 1 || context.arch === 'x64') return 'x64'
   if (context.arch === 3 || context.arch === 'arm64') return 'arm64'
-  throw new Error(`Unsupported macOS package architecture: ${String(context.arch)}`)
+  throw new Error(`Unsupported ${platformLabel} package architecture: ${String(context.arch)}`)
+}
+
+function targetDarwinArch(context) {
+  return packageArch(context, 'macOS')
 }
 
 function fileArchitecture(path) {
@@ -387,11 +391,71 @@ function verifyWindowsNativeModules(appOutDir, arch) {
   console.log(`  • verified Windows native modules arch=${arch} count=${expected.length}`)
 }
 
+function isLinuxElf(path, arch) {
+  const header = execFileSync('readelf', ['-h', path], { encoding: 'utf8' })
+  const expected =
+    arch === 'x64' ? 'Advanced Micro Devices X86-64' : arch === 'arm64' ? 'AArch64' : ''
+  return header.includes('ELF') && header.includes(expected)
+}
+
+function verifyLinuxNativeModules(appOutDir, arch) {
+  if (arch !== 'x64') throw new Error(`Only Linux x64 is supported, received: ${arch}`)
+  const resources = join(appOutDir, 'resources')
+  const unpacked = join(resources, 'app.asar.unpacked', 'node_modules')
+  const sharpVersion = JSON.parse(
+    readFileSync(join(import.meta.dirname, '..', 'node_modules', 'sharp', 'package.json'))
+  ).version
+  const expected = [
+    join(
+      unpacked,
+      '@dictol',
+      'mdict-native',
+      'prebuilds',
+      `linux-${arch}`,
+      `dictol-mdict-node.linux-${arch}-gnu.node`
+    ),
+    join(unpacked, '@dictol', 'hunspell-native', 'prebuilds', `linux-${arch}`, 'hunspell.node'),
+    join(unpacked, 'adblock-rs', 'js', 'index.node'),
+    join(unpacked, 'better-sqlite3', 'prebuilds', `linux-${arch}.node`),
+    join(unpacked, 'selection-hook', 'prebuilds', `linux-${arch}`, 'selection-hook.node'),
+    join(unpacked, '@img', `sharp-linux-${arch}`, 'lib', `sharp-linux-${arch}-${sharpVersion}.node`)
+  ]
+  const libvipsPath = join(unpacked, '@img', `sharp-libvips-linux-${arch}`, 'lib')
+  if (!existsSync(libvipsPath)) throw new Error(`Missing packaged sharp libvips: ${libvipsPath}`)
+  const libvipsFile = readdirSync(libvipsPath).find((name) => name.startsWith('libvips-cpp.so'))
+  if (!libvipsFile) throw new Error(`Missing packaged sharp libvips library: ${libvipsPath}`)
+  expected.push(join(libvipsPath, libvipsFile))
+
+  const sqliteDriver = join(resources, 'sqlite-simple', `linux-${arch}`, 'libsimple.so')
+  expected.push(sqliteDriver)
+
+  for (const path of expected) {
+    if (!existsSync(path)) throw new Error(`Missing Linux native module: ${path}`)
+    if (!isLinuxElf(path, arch)) {
+      throw new Error(`Wrong ELF architecture in Linux native module: ${path}`)
+    }
+  }
+  const mdict = expected[0]
+  const mdictBinary = readFileSync(mdict)
+  for (const name of ['Mdx', 'Mdd', 'MddList', 'DidxIndex', 'Ld2', 'hashFile']) {
+    if (!mdictBinary.includes(Buffer.from(name))) {
+      throw new Error(`Packaged Linux mdict binding is missing export: ${name}`)
+    }
+  }
+  console.log(`  • verified Linux native modules arch=${arch} count=${expected.length}`)
+}
+
 export default async function verifyAndSignNativePackages(context) {
   if (context.electronPlatformName === 'win32') {
     const arch = context.arch === 1 || context.arch === 'x64' ? 'x64' : String(context.arch)
     pruneSqliteSimple(join(context.appOutDir, 'resources'), 'win32', arch)
     verifyWindowsNativeModules(context.appOutDir, arch)
+    return
+  }
+  if (context.electronPlatformName === 'linux') {
+    const arch = packageArch(context, 'Linux')
+    pruneSqliteSimple(join(context.appOutDir, 'resources'), 'linux', arch)
+    verifyLinuxNativeModules(context.appOutDir, arch)
     return
   }
   if (context.electronPlatformName !== 'darwin')

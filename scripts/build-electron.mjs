@@ -12,8 +12,8 @@ const values = parseBuildOptions(separator === -1 ? args : args.slice(0, separat
 })
 if (values.help) {
   console.log(
-    'Usage: npm run build:electron -- --platform <mac|win> --arch <x64|arm64> [--dir] [-- <electron-builder options>]\n' +
-      'Targets: mac x64, mac arm64, win x64'
+    'Usage: npm run build:electron -- --platform <mac|win|linux> --arch <x64|arm64> [--dir] [-- <electron-builder options>]\n' +
+      'Targets: mac x64, mac arm64, win x64, linux x64'
   )
 } else {
   buildApplication(values.platform, values.arch, [

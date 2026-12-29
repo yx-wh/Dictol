@@ -59,6 +59,8 @@ const buildWindows = (targetTriple) => {
 
 if (target.endsWith('-apple-darwin')) {
   buildMac(target.startsWith('aarch64-') ? 'arm64' : 'x64')
+} else if (target.endsWith('-linux-gnu')) {
+  console.log('Skipping Accessibility native addon on Linux; using JS fallback.')
 } else {
   buildWindows(target)
 }

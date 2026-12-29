@@ -8,6 +8,9 @@ const nativeTargets = {
   },
   win32: {
     x64: ['win32-x64', 'win32-x64-msvc']
+  },
+  linux: {
+    x64: ['linux-x64', 'linux-x64-gnu']
   }
 }
 

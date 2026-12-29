@@ -9,8 +9,8 @@ const values = parseBuildOptions(process.argv.slice(2), {
 })
 if (values.help) {
   console.log(
-    'Usage: npm run build:native -- --platform <mac|win> --arch <x64|arm64>\n' +
-      'Targets: mac x64, mac arm64, win x64'
+    'Usage: npm run build:native -- --platform <mac|win|linux> --arch <x64|arm64>\n' +
+      'Targets: mac x64, mac arm64, win x64, linux x64'
   )
 } else {
   const { platform, arch } = values

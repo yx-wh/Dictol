@@ -32,7 +32,8 @@ export type WindowsOcrConfig = {
   language: OcrLanguage
   captureEngine: CaptureEngine
 }
-export type OcrConfig = MacOcrConfig | WindowsOcrConfig
+export type LinuxOcrConfig = { engine: OcrEngine }
+export type OcrConfig = MacOcrConfig | WindowsOcrConfig | LinuxOcrConfig
 
 export function isOcrRecognitionMode(value: unknown): value is OcrRecognitionMode {
   return OCR_RECOGNITION_MODE_OPTIONS.some((option) => option.value === value)

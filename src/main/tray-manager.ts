@@ -1,6 +1,7 @@
 import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron'
 
 import trayIconPath from '../../resources/tray-icon.png?asset'
+import { getPlatformCapabilities } from '../shared/platform-capabilities'
 import type { AppRuntime } from './app-runtime'
 
 /** Keeps Dictol available after its main window has been hidden. */
@@ -20,12 +21,21 @@ export class TrayManager {
 
       this.tray = new Tray(icon)
       this.tray.setToolTip('Dictol')
-      const showContextMenu = (): void => this.tray?.popUpContextMenu(this.buildContextMenu())
-      this.tray.on('click', showContextMenu)
-      this.tray.on('right-click', showContextMenu)
+      if (process.platform === 'linux') {
+        this.tray.setContextMenu(this.buildContextMenu())
+        this.tray.on('click', this.showMainWindow)
+      } else {
+        const showContextMenu = (): void => this.tray?.popUpContextMenu(this.buildContextMenu())
+        this.tray.on('click', showContextMenu)
+        this.tray.on('right-click', showContextMenu)
+      }
     } catch (error) {
       console.warn('Failed to create system tray', error)
     }
+  }
+
+  isAvailable(): boolean {
+    return Boolean(this.tray && !this.tray.isDestroyed())
   }
 
   dispose(): void {
@@ -34,17 +44,20 @@ export class TrayManager {
   }
 
   private buildContextMenu(): Menu {
+    const capabilities = getPlatformCapabilities(process.platform)
     const items: MenuItemConstructorOptions[] = [
       { label: '显示 Dictol', click: this.showMainWindow },
       { type: 'separator' }
     ]
-    const shortcut = this.runtime.appConfig.load().shortcuts.screenshotTranslation
-    items.push({
-      label: '截图翻译',
-      accelerator: shortcut || undefined,
-      registerAccelerator: false,
-      click: () => void this.runtime.actions.screenshotOcr.toggle('translation')
-    })
+    if (capabilities.screenshotOcr) {
+      const shortcut = this.runtime.appConfig.load().shortcuts.screenshotTranslation
+      items.push({
+        label: '截图翻译',
+        accelerator: shortcut || undefined,
+        registerAccelerator: false,
+        click: () => void this.runtime.actions.screenshotOcr.toggle('translation')
+      })
+    }
     const clipboardShortcut = this.runtime.appConfig.load().shortcuts.clipboardTranslation
     items.push({
       label: '翻译剪贴板内容',
@@ -53,14 +66,16 @@ export class TrayManager {
       click: () => void this.runtime.actions.clipboardTranslation.translateFromClipboard()
     })
     items.push({ type: 'separator' })
-    const silentOcrShortcut = this.runtime.appConfig.load().shortcuts.silentOcr
-    items.push({
-      label: '静默 OCR',
-      accelerator: silentOcrShortcut || undefined,
-      registerAccelerator: false,
-      click: () => void this.runtime.actions.screenshotOcr.toggle('clipboard')
-    })
-    items.push({ type: 'separator' })
+    if (capabilities.screenshotOcr) {
+      const silentOcrShortcut = this.runtime.appConfig.load().shortcuts.silentOcr
+      items.push({
+        label: '静默 OCR',
+        accelerator: silentOcrShortcut || undefined,
+        registerAccelerator: false,
+        click: () => void this.runtime.actions.screenshotOcr.toggle('clipboard')
+      })
+      items.push({ type: 'separator' })
+    }
     items.push({ label: '退出 Dictol', click: () => app.quit() })
     return Menu.buildFromTemplate(items)
   }

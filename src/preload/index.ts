@@ -11,6 +11,7 @@ import {
 } from './tts'
 import { getMainWindowChromeMaterial } from '../shared/window-chrome'
 import type { TtsConfig, TtsCredentialsStatus, TtsSaveSettingsRequest } from '../shared/tts'
+import { getPlatformCapabilities } from '../shared/platform-capabilities'
 
 import type {
   AiChatRequest,
@@ -265,6 +266,7 @@ ipcRenderer.on('app:search-request', (_event, request: MainWindowSearchRequest) 
 
 const api = Object.freeze({
   platform: process.platform,
+  capabilities: getPlatformCapabilities(process.platform),
   mainWindowChromeMaterial: getMainWindowChromeMaterial(
     process.platform,
     process.getSystemVersion()

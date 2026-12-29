@@ -18,6 +18,10 @@ type TtsEngine = {
 
 const systemEngine: TtsEngine = {
   speak(text, config, onStateChange) {
+    if (process.platform === 'linux') {
+      onStateChange('error', '当前平台暂不支持系统朗读，请选择在线语音服务。')
+      return () => undefined
+    }
     let canceled = false
     let stop: (() => void) | undefined
     const start = async (): Promise<void> => {
@@ -213,6 +217,7 @@ export function createTtsPlayback(): TtsPlayback {
 }
 
 export async function getSystemTtsVoices(refresh = false): Promise<TtsVoice[]> {
+  if (process.platform === 'linux') return []
   if (process.platform === 'darwin') {
     const native = await ipcRenderer.invoke('tts:voices', refresh)
     if (native) return native

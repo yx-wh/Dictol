@@ -23,6 +23,7 @@ export function OcrSettingsPage(): React.JSX.Element {
   const configQuery = useOcrConfig()
   const saveConfig = useSaveOcrConfig()
   const config = configQuery.data
+  const capabilities = window.dictol.capabilities
   const isMac = window.dictol.platform === 'darwin'
   const macConfig = config && 'recognitionMode' in config ? config : undefined
   const windowsConfig = config && 'language' in config ? config : undefined
@@ -34,6 +35,19 @@ export function OcrSettingsPage(): React.JSX.Element {
       {error}
     </p>
   ) : null
+
+  if (!capabilities.ocr) {
+    return (
+      <SettingsSection title="文字识别">
+        <SettingsList>
+          <div className="bg-card px-4 py-5 text-sm leading-6 text-muted-foreground">
+            当前平台暂不支持 OCR 文本识别与截屏
+            OCR，相关功能将在后续版本接入。请使用在线翻译、划词翻译与剪贴板文本翻译。
+          </div>
+        </SettingsList>
+      </SettingsSection>
+    )
+  }
 
   return (
     <>

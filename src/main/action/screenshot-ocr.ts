@@ -4,6 +4,7 @@ import {
   SELECTION_TRANSLATION_WIDTH,
   TRANSLATION_MAX_TEXT_LENGTH
 } from '../../shared/translation'
+import { getPlatformCapabilities } from '../../shared/platform-capabilities'
 import type { AppRuntime } from '../app-runtime'
 import { clamp } from '../lib/selection-position'
 import { OcrStatusWindow } from '../ocr/ocr-status-window'
@@ -43,6 +44,10 @@ export class ScreenshotOcrAction {
   async toggle(target: ScreenshotOcrTarget): Promise<void> {
     if (this.session) {
       this.cancelSelection()
+      return
+    }
+    if (!getPlatformCapabilities(process.platform).screenshotOcr) {
+      this.notifyError(target, new Error('当前平台暂不支持截图 OCR。'))
       return
     }
     this.status.close()

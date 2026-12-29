@@ -24,6 +24,7 @@ import {
 } from './selection-window-behavior'
 import { WebContentsViewManager } from './web-contents-view-manager'
 import { NativeSelectionPanel } from './native-selection-panel'
+import iconPath from '../../resources/icon.png?asset'
 import {
   attachLiquidGlass,
   configureElectronPanel,
@@ -136,6 +137,7 @@ export class WindowManager {
       show: false,
       backgroundColor: getMainWindowBackgroundColor(darkMode, this.chromeMaterial !== null),
       autoHideMenuBar: true,
+      ...(process.platform === 'linux' ? { icon: iconPath } : {}),
       ...(process.platform === 'darwin'
         ? {
             titleBarStyle: 'hidden' as const,

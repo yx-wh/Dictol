@@ -7,6 +7,7 @@ import {
   type EditableSelectionReplaceResult
 } from '@dictol/accessibility-native'
 import { screen, type Rectangle } from 'electron'
+import { getPlatformCapabilities } from '../../shared/platform-capabilities'
 
 export type {
   EditableSelectionAnchor,
@@ -27,7 +28,7 @@ export interface EditableReplacementPlatform {
 }
 
 export function isEditableReplacementSupported(): boolean {
-  return process.platform === 'darwin' || process.platform === 'win32'
+  return getPlatformCapabilities(process.platform).editableReplacement
 }
 
 export function toDipAnchor(anchor?: EditableSelectionAnchor): Rectangle | undefined {

@@ -484,89 +484,93 @@ test('TranslationService.translateWithFallback: follows configured provider orde
   }
 })
 
-test('TranslationController: replace shortcut defaults to empty, saves, clears, and rolls back on conflict', async () => {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dictol-replace-shortcut-'))
-  try {
-    const handlers = new Map()
-    const electronMock = {
-      app: { getPath: () => tempDir, isPackaged: false, getAppPath: () => root },
-      ipcMain: {
-        handle: (channel, fn) => handlers.set(channel, fn),
-        on: () => {}
-      },
-      shell: { openExternal: async () => {} }
-    }
-    const { AppConfigStore } = loadBundle(
-      (await appConfigBundle).outputFiles[0].text,
-      path.join(root, 'src/main/app-config.ts'),
-      { electron: electronMock }
-    )
-    const { TranslationController } = loadBundle(
-      (await controllerBundle).outputFiles[0].text,
-      path.join(root, 'src/main/controller/translation.ts'),
-      {
-        electron: electronMock,
-        '@dictol/accessibility-native': {}
+test(
+  'TranslationController: replace shortcut defaults to empty, saves, clears, and rolls back on conflict',
+  { skip: process.platform === 'linux' },
+  async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dictol-replace-shortcut-'))
+    try {
+      const handlers = new Map()
+      const electronMock = {
+        app: { getPath: () => tempDir, isPackaged: false, getAppPath: () => root },
+        ipcMain: {
+          handle: (channel, fn) => handlers.set(channel, fn),
+          on: () => {}
+        },
+        shell: { openExternal: async () => {} }
       }
-    )
+      const { AppConfigStore } = loadBundle(
+        (await appConfigBundle).outputFiles[0].text,
+        path.join(root, 'src/main/app-config.ts'),
+        { electron: electronMock }
+      )
+      const { TranslationController } = loadBundle(
+        (await controllerBundle).outputFiles[0].text,
+        path.join(root, 'src/main/controller/translation.ts'),
+        {
+          electron: electronMock,
+          '@dictol/accessibility-native': {}
+        }
+      )
 
-    const store = new AppConfigStore(path.join(tempDir, 'config.json'))
-    let registeredShortcut = ''
-    const blockedShortcuts = new Set(['Alt+Conflict'])
-    const runtime = {
-      appConfig: store,
-      mainWindow: { isDestroyed: () => false, webContents: { id: 1 } },
-      windowManager: {},
-      shortcutRegister: {
-        isRegistered: (cmd) => cmd === 'replaceEditableSelection' && Boolean(registeredShortcut)
-      },
-      restartReplaceEditableSelectionShortcut: () => {
-        const current = store.load().shortcuts.replaceEditableSelection
-        if (!current) {
-          registeredShortcut = ''
-          return false
+      const store = new AppConfigStore(path.join(tempDir, 'config.json'))
+      let registeredShortcut = ''
+      const blockedShortcuts = new Set(['Alt+Conflict'])
+      const runtime = {
+        appConfig: store,
+        mainWindow: { isDestroyed: () => false, webContents: { id: 1 } },
+        windowManager: {},
+        shortcutRegister: {
+          isRegistered: (cmd) => cmd === 'replaceEditableSelection' && Boolean(registeredShortcut)
+        },
+        restartReplaceEditableSelectionShortcut: () => {
+          const current = store.load().shortcuts.replaceEditableSelection
+          if (!current) {
+            registeredShortcut = ''
+            return false
+          }
+          if (blockedShortcuts.has(current)) {
+            registeredShortcut = ''
+            return false
+          }
+          registeredShortcut = current
+          return true
         }
-        if (blockedShortcuts.has(current)) {
-          registeredShortcut = ''
-          return false
-        }
-        registeredShortcut = current
-        return true
       }
+
+      const controller = new TranslationController(runtime)
+      controller.mount()
+
+      const event = { sender: { id: 1 } }
+      const getStatus = handlers.get('translation:replace-shortcut-status')
+      const setShortcut = handlers.get('translation:set-replace-shortcut')
+
+      assert.equal(getStatus(event).shortcut, '')
+      assert.equal(getStatus(event).registered, false)
+
+      // Save valid shortcut
+      const okRes = setShortcut(event, 'Alt+Shift+R')
+      assert.equal(okRes.ok, true)
+      assert.equal(okRes.status.shortcut, 'Alt+Shift+R')
+      assert.equal(okRes.status.registered, true)
+
+      // Conflict rolls back to previous shortcut
+      const conflictRes = setShortcut(event, 'Alt+Conflict')
+      assert.equal(conflictRes.ok, false)
+      assert.equal(conflictRes.status.shortcut, 'Alt+Shift+R')
+      assert.equal(conflictRes.status.registered, true)
+      assert.equal(store.load().shortcuts.replaceEditableSelection, 'Alt+Shift+R')
+
+      // Clear shortcut
+      const clearRes = setShortcut(event, '')
+      assert.equal(clearRes.ok, true)
+      assert.equal(clearRes.status.shortcut, '')
+      assert.equal(clearRes.status.registered, false)
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true })
     }
-
-    const controller = new TranslationController(runtime)
-    controller.mount()
-
-    const event = { sender: { id: 1 } }
-    const getStatus = handlers.get('translation:replace-shortcut-status')
-    const setShortcut = handlers.get('translation:set-replace-shortcut')
-
-    assert.equal(getStatus(event).shortcut, '')
-    assert.equal(getStatus(event).registered, false)
-
-    // Save valid shortcut
-    const okRes = setShortcut(event, 'Alt+Shift+R')
-    assert.equal(okRes.ok, true)
-    assert.equal(okRes.status.shortcut, 'Alt+Shift+R')
-    assert.equal(okRes.status.registered, true)
-
-    // Conflict rolls back to previous shortcut
-    const conflictRes = setShortcut(event, 'Alt+Conflict')
-    assert.equal(conflictRes.ok, false)
-    assert.equal(conflictRes.status.shortcut, 'Alt+Shift+R')
-    assert.equal(conflictRes.status.registered, true)
-    assert.equal(store.load().shortcuts.replaceEditableSelection, 'Alt+Shift+R')
-
-    // Clear shortcut
-    const clearRes = setShortcut(event, '')
-    assert.equal(clearRes.ok, true)
-    assert.equal(clearRes.status.shortcut, '')
-    assert.equal(clearRes.status.registered, false)
-  } finally {
-    fs.rmSync(tempDir, { recursive: true, force: true })
   }
-})
+)
 
 test('ReplaceEditableSelectionAction: serializes captures so an earlier slow capture cannot clobber a newer single-slot native session', async () => {
   const { ReplaceEditableSelectionAction } = loadBundle(

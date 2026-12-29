@@ -1,6 +1,7 @@
 import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { SilentOcrSettingResult, SilentOcrStatus } from '../../shared/ocr'
 import { SILENT_OCR_SHORTCUT } from '../../shared/shortcuts'
+import { getPlatformCapabilities } from '../../shared/platform-capabilities'
 import { BaseController } from './base-controller'
 
 export class SilentOcrController extends BaseController {
@@ -31,6 +32,9 @@ export class SilentOcrController extends BaseController {
     if (!this.acceptsSender(event.sender)) return null
     if (typeof shortcut !== 'string' || shortcut.length > 64)
       return { ok: false, status: this.status(), error: '无效的静默 OCR 快捷键。' }
+    if (!getPlatformCapabilities(process.platform).screenshotOcr) {
+      return { ok: false, status: this.status(), error: '当前平台暂不支持静默 OCR。' }
+    }
     const normalized = shortcut.trim()
     const previous = this.runtime.appConfig.load()
     if (

@@ -35,6 +35,7 @@ function startPrimaryInstance(): void {
     .whenReady()
     .then(async () => {
       electronApp.setAppUserModelId('com.dictol.app')
+      if (process.platform === 'linux') app.setDesktopName('com.dictol.app')
       app.on('browser-window-created', (_, window) => {
         optimizer.watchWindowShortcuts(window)
       })
@@ -65,6 +66,9 @@ function startPrimaryInstance(): void {
       })
 
       app.on('window-all-closed', () => {
+        if (process.platform === 'linux' && !runtime.trayManager.isAvailable()) {
+          app.quit()
+        }
         // Registering this handler prevents Electron's default non-macOS quit,
         // keeping the app available through its tray after its last window closes.
         // The explicit tray Quit action still calls app.quit().

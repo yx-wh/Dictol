@@ -63,15 +63,18 @@ export function SystemVoiceSettings({ config, disabled, save }: Props): React.JS
   })
   const manage = useMutation({ mutationFn: () => window.dictol.tts.openVoiceSettings() })
   const mac = window.dictol.platform === 'darwin'
-  const help = mac ? (
-    <>
-      在「辅助功能 → 阅读与朗读 → 系统声音」中选择语言，可点击右侧叹号
-      <CircleAlert aria-hidden="true" className="mx-0.5 inline size-3.5 align-text-bottom" />
-      下载。可优先试听优化音质或高音质。
-    </>
-  ) : (
-    '在 Windows「设置 → 时间和语言 → 语音」中添加语音包，或选择其他语音服务。'
-  )
+  const help =
+    window.dictol.platform === 'linux' ? (
+      '当前平台暂不支持系统朗读，请选择其他语音服务。'
+    ) : mac ? (
+      <>
+        在「辅助功能 → 阅读与朗读 → 系统声音」中选择语言，可点击右侧叹号
+        <CircleAlert aria-hidden="true" className="mx-0.5 inline size-3.5 align-text-bottom" />
+        下载。可优先试听优化音质或高音质。
+      </>
+    ) : (
+      '在 Windows「设置 → 时间和语言 → 语音」中添加语音包，或选择其他语音服务。'
+    )
   const legacy = voices.find((v) => v.uri === config.systemVoiceUri)
   const languages = [
     ...new Set(

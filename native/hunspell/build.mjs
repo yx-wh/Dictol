@@ -10,7 +10,14 @@ const packageRoot = import.meta.dirname
 const { values } = parseArgs({ options: { target: { type: 'string' } } })
 const target = getNativeBuildTarget(values.target)
 const arch = target.startsWith('aarch64-') ? 'arm64' : 'x64'
-const platformArch = `${process.platform}-${arch}`
+const platform = target.includes('windows')
+  ? 'win32'
+  : target.includes('apple')
+    ? 'darwin'
+    : target.includes('linux')
+      ? 'linux'
+      : process.platform
+const platformArch = `${platform}-${arch}`
 const workDirectory = join(packageRoot, 'target', platformArch)
 
 const release = 'hunspell-1.7.6'

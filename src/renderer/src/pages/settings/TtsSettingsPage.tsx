@@ -30,6 +30,7 @@ const labels: Record<TtsEngineId, string> = {
 }
 
 export function TtsSettingsPage(): React.JSX.Element {
+  const capabilities = window.dictol.capabilities
   const configQuery = useTtsConfig()
   const credentialsQuery = useTtsCredentialsStatus()
   const saveConfig = useSaveTtsConfig()
@@ -123,18 +124,30 @@ export function TtsSettingsPage(): React.JSX.Element {
               }}
               value={config?.engine ?? 'system'}
             >
-              {Object.entries(labels).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
+              {!capabilities.systemTts && (
+                <option disabled value="system">
+                  系统 TTS（当前平台不可用）
                 </option>
-              ))}
+              )}
+              {Object.entries(labels)
+                .filter(([id]) => id !== 'system' || capabilities.systemTts)
+                .map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
             </select>
           </SettingsRow>
         </SettingsList>
 
-        {config?.engine === 'system' && (
-          <SystemVoiceSettings config={config} disabled={isSaving} save={saveConfig.mutate} />
-        )}
+        {config?.engine === 'system' &&
+          (capabilities.systemTts ? (
+            <SystemVoiceSettings config={config} disabled={isSaving} save={saveConfig.mutate} />
+          ) : (
+            <p className="text-sm leading-6 text-muted-foreground">
+              当前平台暂不支持系统朗读，请在上方选择其他语音服务并完成配置。
+            </p>
+          ))}
 
         {provider && (
           <SettingsList>
