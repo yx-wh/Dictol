@@ -78,7 +78,7 @@ export class DictionaryController extends BaseController {
     if (result.canceled || result.filePaths.length === 0) return null
     return createDictionaryFolderImportPreview(
       result.filePaths[0],
-      await this.db.listDictionaryPaths()
+      await this.db.listDictionaryMdxPaths()
     )
   }
 

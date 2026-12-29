@@ -78,8 +78,17 @@ export async function collectDictionaryImportFiles(
   const mdxName = basename(mdxPath)
   const mdxBaseName = basename(mdxPath, extname(mdxPath)).toLowerCase()
   const rootPath = dirname(mdxPath)
-  const resourceFiles = await collectFilesWithExtensions(rootPath, RESOURCE_EXTENSIONS, recursive)
-  const iconRelativePath = resourceFiles
+  const [resourceFiles, siblingMdxStems] = await Promise.all([
+    collectFilesWithExtensions(rootPath, RESOURCE_EXTENSIONS, recursive),
+    listMdxStems(rootPath)
+  ])
+  const attributedResourceFiles = filterResourcesForMdx(
+    resourceFiles,
+    rootPath,
+    mdxBaseName,
+    siblingMdxStems
+  )
+  const iconRelativePath = attributedResourceFiles
     .filter(
       (file) =>
         IMAGE_EXTENSIONS.has(extname(file.sourcePath).toLowerCase()) &&
@@ -94,11 +103,52 @@ export async function collectDictionaryImportFiles(
 
   return [
     { sourcePath: mdxPath, relativePath: mdxName, required: true },
-    ...resourceFiles.map((file) => ({
+    ...attributedResourceFiles.map((file) => ({
       ...file,
       required: file.relativePath === iconRelativePath
     }))
   ]
+}
+
+async function listMdxStems(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true })
+  return entries
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        !entry.name.startsWith('.') &&
+        extname(entry.name).toLowerCase() === '.mdx'
+    )
+    .map((entry) => basename(entry.name, extname(entry.name)).toLowerCase())
+}
+
+function filterResourcesForMdx(
+  resourceFiles: readonly ResourceFile[],
+  rootPath: string,
+  mdxBaseName: string,
+  siblingMdxStems: readonly string[]
+): ResourceFile[] {
+  const stems = new Set(siblingMdxStems)
+  if (stems.size <= 1) return [...resourceFiles]
+
+  return resourceFiles.filter((file) => {
+    if (dirname(file.sourcePath) !== rootPath) return true
+    const owners = resourceOwnerStems(basename(file.sourcePath), siblingMdxStems)
+    if (owners.length > 0) return owners.includes(mdxBaseName)
+    return extname(file.sourcePath).toLowerCase() !== '.mdd'
+  })
+}
+
+function resourceOwnerStems(fileName: string, mdxStems: readonly string[]): string[] {
+  const extension = extname(fileName).toLowerCase()
+  const nameBase = basename(fileName, extname(fileName)).toLowerCase()
+  const exactOwners = mdxStems.filter((stem) => stem === nameBase)
+  if (exactOwners.length > 0) return exactOwners
+  if (extension !== '.mdd') return []
+
+  const volumeBase = /^(.+)\.\d+$/.exec(nameBase)?.[1]
+  if (!volumeBase) return []
+  return mdxStems.filter((stem) => stem === volumeBase)
 }
 
 export async function createDictionaryImportPreview(
@@ -150,17 +200,15 @@ export function selectDictionaryImportPlans(
 /** 递归扫描目录并按每个 MDX 生成独立的导入计划。 */
 export async function resolveDictionaryImportFolder(
   rootPath: string,
-  excludedDictionaryPaths: readonly string[] = []
+  excludedMdxPaths: readonly string[] = []
 ): Promise<DictionaryImportFolderPlan[]> {
   const normalizedRoot = resolve(rootPath)
-  const excludedDirectories = new Set(excludedDictionaryPaths.map((path) => resolve(path)))
+  const excludedPaths = new Set(excludedMdxPaths.map((path) => resolve(path)))
   const mdxFiles = await collectFilesWithExtensions(normalizedRoot, new Set(['.mdx']))
   const plans = mdxFiles
-    .filter((file) => !excludedDirectories.has(resolve(dirname(file.sourcePath))))
+    .filter((file) => !excludedPaths.has(resolve(file.sourcePath)))
     .map((file) => ({ mdxPath: resolve(file.sourcePath), relativePath: file.relativePath }))
     .sort((left, right) => left.relativePath.localeCompare(right.relativePath))
-
-  validateDictionaryFolderLayout(plans)
 
   return Promise.all(
     plans.map(async (plan) => ({
@@ -174,11 +222,11 @@ export async function resolveDictionaryImportFolder(
 
 export async function createDictionaryFolderImportPreview(
   rootPath: string,
-  excludedDictionaryPaths: readonly string[] = []
+  excludedMdxPaths: readonly string[] = []
 ): Promise<DictionaryFolderImportPreview> {
   const normalizedRoot = resolve(rootPath)
   if (!isAbsolute(rootPath)) throw new Error('词典目录必须是绝对路径')
-  const plans = await resolveDictionaryImportFolder(normalizedRoot, excludedDictionaryPaths)
+  const plans = await resolveDictionaryImportFolder(normalizedRoot, excludedMdxPaths)
 
   return {
     rootPath: normalizedRoot,
@@ -217,23 +265,6 @@ export async function resolveDictionaryImportSelection(
   })
 
   return selectedFiles
-}
-
-function validateDictionaryFolderLayout(
-  plans: Array<Pick<DictionaryImportFolderPlan, 'mdxPath' | 'relativePath'>>
-): void {
-  const directories = plans.map((plan) => resolve(dirname(plan.mdxPath)))
-  const firstMdxByDirectory = new Map<string, string>()
-  for (let index = 0; index < plans.length; index += 1) {
-    const directory = directories[index]
-    const firstMdx = firstMdxByDirectory.get(directory)
-    if (firstMdx) {
-      throw new Error(
-        `同一目录中发现多个 MDX 文件，无法判断伴随资源归属：${firstMdx}、${plans[index].relativePath}`
-      )
-    }
-    firstMdxByDirectory.set(directory, plans[index].relativePath)
-  }
 }
 
 async function createIconPreview(

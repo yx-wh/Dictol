@@ -813,7 +813,9 @@ export function DictionariesPage(): React.JSX.Element {
         <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-2xl">
           <DialogHeader variant="section">
             <DialogTitle>扫描文件夹导入</DialogTitle>
-            <DialogDescription>递归查找 MDX；每个 MDX 只使用所在目录中的资源。</DialogDescription>
+            <DialogDescription>
+              递归查找 MDX；MDD 按同名配对，其余资源作为同目录共享资源。
+            </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 min-w-0 overflow-y-auto px-6 py-5">
             <div className="grid min-w-0 gap-2">

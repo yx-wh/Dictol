@@ -111,6 +111,15 @@ export class DictionaryFileRepository {
       .orderBy(asc(dictionaryFile.id))
   }
 
+  /** 查询所有已登记 MDX 文件的路径。 */
+  async listMdxPaths(): Promise<string[]> {
+    const rows = await this.db
+      .select({ filePath: dictionaryFile.filePath })
+      .from(dictionaryFile)
+      .where(eq(dictionaryFile.fileType, 'mdx'))
+    return rows.map((row) => row.filePath)
+  }
+
   /** 批量查询指定 MDX 文件的路径。 */
   async listMdxByIds(ids: number[]): Promise<Array<Pick<DictionaryFile, 'id' | 'filePath'>>> {
     if (ids.length === 0) return []

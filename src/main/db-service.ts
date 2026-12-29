@@ -681,10 +681,8 @@ export class DBService {
     }
   }
 
-  async listDictionaryPaths(): Promise<string[]> {
-    return (await this.dictionaryRepo.listAll()).flatMap((row) =>
-      row.dictPath ? [row.dictPath] : []
-    )
+  async listDictionaryMdxPaths(): Promise<string[]> {
+    return this.fileRepo.listMdxPaths()
   }
 
   async listOnlineDictionaries(): Promise<OnlineDictionaryConfig[]> {
@@ -990,8 +988,8 @@ export class DBService {
     onReady?: (name: string, indexElapsedMs: number) => void,
     selectedMdxPaths: readonly string[] = []
   ): Promise<ImportedDictionary[]> {
-    const existingDictionaryPaths = await this.listDictionaryPaths()
-    const plans = await resolveDictionaryImportFolder(rootPath, existingDictionaryPaths)
+    const existingMdxPaths = await this.listDictionaryMdxPaths()
+    const plans = await resolveDictionaryImportFolder(rootPath, existingMdxPaths)
     if (plans.length === 0) throw new Error('所选目录及其子目录中没有找到 MDX 文件')
     const selectedPlans = selectDictionaryImportPlans(plans, selectedMdxPaths)
     if (selectedPlans.length === 0) throw new Error('请至少选择一部词典')
