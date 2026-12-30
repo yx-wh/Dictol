@@ -11,6 +11,7 @@ const bundle = esbuild.build({
   bundle: true,
   platform: 'node',
   format: 'cjs',
+  define: { 'process.platform': '"darwin"' },
   external: ['electron', '@dictol/ocr-native', 'sharp', '../output-path'],
   write: false
 })
